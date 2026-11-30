@@ -264,6 +264,50 @@
         text-align: center;
         font-weight: 700;
       }
+      .volume {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) 4ch;
+        align-items: center;
+        column-gap: 0.85rem;
+        margin: 0.65rem 0 1rem;
+        padding: 0.2rem 0.9rem;
+        border-radius: 0.9rem;
+        background: #121c2b;
+      }
+      .volume label {
+        font-weight: 650;
+      }
+      .volume input {
+        width: 100%;
+        height: 2.75rem;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        accent-color: #ff7657;
+        cursor: pointer;
+      }
+      .volume input:focus-visible {
+        outline: 2px solid #ff7657;
+        outline-offset: 2px;
+      }
+      .volume input:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .volume-value {
+        color: #f5f2ea;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .volume-status {
+        grid-column: 1 / -1;
+        color: #94a3b8;
+        font-size: 0.85rem;
+      }
+      .volume-status:not(:empty) {
+        padding-bottom: 0.65rem;
+      }
       .stepper {
         display: flex;
         align-items: center;
@@ -485,6 +529,12 @@
             <p id="ch-now">Channel</p>
             <button type="button" id="next">Right</button>
           </div>
+          <div class="volume">
+            <label for="volume">TV volume</label>
+            <input id="volume" type="range" value="0" disabled aria-describedby="volume-status" />
+            <span class="volume-value" id="volume-value" aria-hidden="true">—</span>
+            <span class="volume-status" id="volume-status" role="status"></span>
+          </div>
           <form id="add-form">
             <input
               id="url"
@@ -562,6 +612,7 @@
       const libraryApi = base + "/api/library";
       const remoteApi = base + "/api/remote";
       const nowApi = base + "/api/now";
+      const volumeApi = base + "/api/volume";
       const timerApi = base + "/api/timer";
       const listEl = document.getElementById("list");
       const errorEl = document.getElementById("error");
@@ -569,6 +620,9 @@
       const prevButton = document.getElementById("prev");
       const nextButton = document.getElementById("next");
       const chNowEl = document.getElementById("ch-now");
+      const volumeInput = document.getElementById("volume");
+      const volumeValue = document.getElementById("volume-value");
+      const volumeStatus = document.getElementById("volume-status");
       const form = document.getElementById("add-form");
       const input = document.getElementById("url");
       const addButton = document.getElementById("add");
@@ -596,6 +650,8 @@
       let lastLinks = [];
       let ready = false;
       let picking = false;
+      let pendingVolume = null;
+      let volumeBusy = false;
       let watchMin = null;
       let restMin = null;
       let saveTimer = null;
@@ -612,6 +668,63 @@
 
       function setTimerError(message) {
         timerErrorEl.textContent = message || "";
+      }
+
+      function showVolumeLevel() {
+        const min = Number(volumeInput.min);
+        const range = Number(volumeInput.max) - min;
+        const percent = Math.round(100 * (volumeInput.valueAsNumber - min) / range) + "%";
+        volumeValue.textContent = percent;
+        volumeInput.setAttribute("aria-valuetext", percent);
+      }
+
+      function disableVolume(message) {
+        volumeInput.disabled = true;
+        volumeValue.textContent = "—";
+        volumeInput.removeAttribute("aria-valuetext");
+        if (volumeStatus.textContent !== message) volumeStatus.textContent = message;
+      }
+
+      async function syncVolume() {
+        if (volumeBusy) return;
+        volumeBusy = true;
+        try {
+          // Keep one request in flight so an older read or drag position cannot win.
+          do {
+            const level = pendingVolume;
+            pendingVolume = null;
+            const options = level === null ? {} : {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ level }),
+            };
+            const res = await fetch(volumeApi, options);
+            const data = await res.json();
+            if (!res.ok) {
+              pendingVolume = null;
+              disableVolume(data.error || "TV volume is unavailable.");
+              return;
+            }
+            if (data.fixed) {
+              pendingVolume = null;
+              disableVolume("Use the TV remote to change volume on this device.");
+              return;
+            }
+            if (pendingVolume === null) {
+              volumeInput.min = data.min;
+              volumeInput.max = data.max;
+              volumeInput.value = data.level;
+              volumeInput.disabled = false;
+              volumeStatus.textContent = "";
+              showVolumeLevel();
+            }
+          } while (pendingVolume !== null);
+        } catch (_err) {
+          pendingVolume = null;
+          disableVolume("Couldn’t read the TV volume. Reconnecting…");
+        } finally {
+          volumeBusy = false;
+        }
       }
 
       function phaseLine(data) {
@@ -717,6 +830,7 @@
         document.querySelectorAll(".panel").forEach(function (panel) {
           panel.classList.toggle("is-active", panel.dataset.panel === next);
         });
+        if (next === "channels") syncVolume();
       }
 
       function selectTab(name) {
@@ -1162,6 +1276,11 @@
       nextButton.addEventListener("click", function () {
         stepChannel(1);
       });
+      volumeInput.addEventListener("input", function () {
+        showVolumeLevel();
+        pendingVolume = volumeInput.valueAsNumber;
+        syncVolume();
+      });
 
       showTab(tabFromHash());
       loadLibrary().catch(function () {
@@ -1170,7 +1289,10 @@
       loadRemote().catch(function () {
         setError("Can't reach the TV. Stay on the same Wi-Fi and keep LittlePlay open.");
       });
-      setInterval(checkNow, 4000);
+      setInterval(function () {
+        checkNow();
+        if (!document.hidden && tabsEl.dataset.tab === "channels") syncVolume();
+      }, 4000);
     </script>
   </body>
 </html>

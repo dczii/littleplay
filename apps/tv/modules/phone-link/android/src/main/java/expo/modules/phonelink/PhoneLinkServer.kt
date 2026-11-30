@@ -14,8 +14,7 @@ import kotlin.text.Charsets
 data class PhoneLinkResponse(val status: Int, val body: String)
 
 /**
- * Tiny HTTP/1.1 server. HTML is served here. `/api/links`, `/api/find`,
- * `/api/library`, `/api/remote`, `/api/now`, and `/api/timer` are forwarded to JS.
+ * Tiny HTTP/1.1 server. Serves the remote page and dispatches its API requests.
  */
 class PhoneLinkServer(
   private val token: String,
@@ -128,13 +127,10 @@ class PhoneLinkServer(
       } else {
         write(client, 405, "text/plain; charset=utf-8", "Method not allowed")
       }
-      Action.Now -> when (request.method) {
-        "GET" -> {
-          val response = onApi("GET", "now", "", "")
-          write(client, response.status, "application/json; charset=utf-8", response.body)
-        }
-        "PUT" -> {
-          val response = onApi("PUT", "now", request.body, "")
+      is Action.ReadWrite -> when (request.method) {
+        "GET", "PUT" -> {
+          val body = if (request.method == "PUT") request.body else ""
+          val response = onApi(request.method, action.route, body, "")
           write(client, response.status, "application/json; charset=utf-8", response.body)
         }
         else -> write(client, 405, "text/plain; charset=utf-8", "Method not allowed")
@@ -170,7 +166,7 @@ class PhoneLinkServer(
       return when (parts[3]) {
         "links" -> Action.Collection
         "remote" -> Action.Remote
-        "now" -> Action.Now
+        "now", "volume" -> Action.ReadWrite(parts[3])
         "timer" -> Action.Timer
         "find" -> Action.Find
         "library" -> Action.Library
@@ -189,7 +185,7 @@ class PhoneLinkServer(
     data object Collection : Action()
     data class Item(val entryId: String) : Action()
     data object Remote : Action()
-    data object Now : Action()
+    data class ReadWrite(val route: String) : Action()
     data object Timer : Action()
     data object Find : Action()
     data object Library : Action()

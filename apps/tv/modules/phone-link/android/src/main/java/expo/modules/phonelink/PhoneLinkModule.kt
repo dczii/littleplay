@@ -1,11 +1,14 @@
 package expo.modules.phonelink
 
 import android.content.Context
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import org.json.JSONException
+import org.json.JSONObject
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.util.UUID
@@ -63,6 +66,7 @@ class PhoneLinkModule : Module() {
     body: String,
     entryId: String,
   ): PhoneLinkResponse {
+    if (route == "volume") return mediaVolume(method, body)
     val id = UUID.randomUUID().toString()
     val future = CompletableFuture<PhoneLinkResponse>()
     pending[id] = future
@@ -84,6 +88,35 @@ class PhoneLinkModule : Module() {
     } catch (_: Exception) {
       pending.remove(id)
       PhoneLinkResponse(500, """{"error":"Could not update the list."}""")
+    }
+  }
+
+  private fun mediaVolume(method: String, body: String): PhoneLinkResponse {
+    val unavailable = PhoneLinkResponse(503, """{"error":"TV volume is unavailable."}""")
+    val audio = appContext.reactContext?.getSystemService(AudioManager::class.java)
+      ?: return unavailable
+    val stream = AudioManager.STREAM_MUSIC
+    return try {
+      val min = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) audio.getStreamMinVolume(stream) else 0
+      val max = audio.getStreamMaxVolume(stream)
+      if (audio.isVolumeFixed || max <= min) {
+        return PhoneLinkResponse(200, """{"fixed":true}""")
+      }
+      if (method == "PUT") {
+        val level = try {
+          JSONObject(body).opt("level") as? Int
+        } catch (_: JSONException) {
+          null
+        }
+        if (level == null || level !in min..max) {
+          return PhoneLinkResponse(400, """{"error":"Invalid volume level."}""")
+        }
+        audio.setStreamVolume(stream, level, 0)
+      }
+      val level = audio.getStreamVolume(stream)
+      PhoneLinkResponse(200, """{"level":$level,"min":$min,"max":$max}""")
+    } catch (_: SecurityException) {
+      unavailable
     }
   }
 

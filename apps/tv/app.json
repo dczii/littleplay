@@ -3,7 +3,7 @@
     "name": "LittlePlay",
     "slug": "littleplay",
     "owner": "personal-dczii",
-    "version": "1.2.14",
+    "version": "1.2.15",
     "orientation": "landscape",
     "icon": "./assets/tv-icon.png",
     "userInterfaceStyle": "dark",
@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "com.littleplay.tv",
-      "versionCode": 22,
+      "versionCode": 23,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
