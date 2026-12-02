@@ -17,6 +17,7 @@ Kotlin Compose rewrite in parallel against the same `applicationId`.
 - [PRD](docs/PRD.md) — product requirements
 - [Architecture](docs/ARCHITECTURE.md) — Expo TV module map and `RN-D*` locks
 - [React Native plan](docs/REACT_NATIVE_PLAN.md) — five steps
+- [Subscription implementation plan](docs/SUBSCRIPTIONS_PLAN.md) — proposed parent sign-in, trial, billing and screen flows. Rollout is disabled.
 - [Step plans](docs/react-native/) — stack, timer, YouTube, player, verify
 - [Product law](docs/youtube-timer/) — `YT-D1`–`YT-D29` (Kotlin guts are not this track)
 

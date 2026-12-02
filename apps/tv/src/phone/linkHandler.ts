@@ -6,6 +6,8 @@ import {
   type TimerPhase,
 } from "@littleplay/core";
 import type { AllowlistRepository } from "../data/allowlistRepo";
+import { PRESET_PLAYLISTS } from "../content/presetPlaylists";
+import { filterPresetEntries, presetEntry } from "../subscriptions/catalog";
 
 export type LinkView = {
   id: string;
@@ -52,6 +54,7 @@ export type PhoneCatalog = {
 
 export type LinkHandlerDeps = {
   now: number;
+  catalogOnly?: () => boolean;
   lookup?: (canonicalUrl: string) => Promise<OEmbedHit | null>;
   catalog?: PhoneCatalog;
 };
@@ -95,6 +98,12 @@ const BAD_URL = "That doesn't look like a YouTube link.";
 const UNSUPPORTED = "Only YouTube video and playlist links can be added.";
 const DUPLICATE = "That link is already in the list.";
 const MISSING = "That link is not in the list.";
+const restricted = () => json(403, { error: "Choose a show from the built-in catalog." });
+
+function visibleEntries(repo: AllowlistRepository, deps: LinkHandlerDeps) {
+  const entries = repo.list();
+  return deps.catalogOnly?.() ? filterPresetEntries(entries) : entries;
+}
 
 export function canonicalYoutubeUrl(kind: AllowlistKind, id: string): string {
   if (kind === "Playlist") {
@@ -122,12 +131,32 @@ export async function handleLinkRequest(
   deps: LinkHandlerDeps,
 ): Promise<LinkHandlerResult> {
   if (request.route === "list" && request.method === "GET") {
-    return json(200, { links: repo.list().map(toView) });
+    return json(200, { links: visibleEntries(repo, deps).map(toView) });
+  }
+
+  if (request.route === "presets") {
+    if (!deps.catalogOnly?.()) return json(404, { error: "Not found" });
+    if (request.method === "GET") {
+      const cards = PRESET_PLAYLISTS.map(({ id, kind, title, thumbnailUrl, description }) =>
+        ({ id, kind, title, thumbnailUrl, detail: description }));
+      return json(200, { cards });
+    }
+    if (request.method === "PUT") {
+      const id = readId(request.body);
+      const preset = PRESET_PLAYLISTS.find((item) => item.id === id);
+      if (!preset) return json(400, { error: "Choose a built-in show." });
+      const existing = visibleEntries(repo, deps).find((entry) => entry.id === id);
+      if (existing) return json(200, { link: toView(existing) });
+      const entry = presetEntry(preset, deps.now);
+      repo.upsert(entry);
+      return json(201, { link: toView(entry) }, true);
+    }
+    return json(405, { error: "Method not allowed" });
   }
 
   if (request.route === "remove" && request.method === "DELETE") {
     const id = request.entryId.trim();
-    if (!id || !repo.list().some((entry) => entry.id === id)) {
+    if (!id || !visibleEntries(repo, deps).some((entry) => entry.id === id)) {
       return json(404, { error: MISSING });
     }
     repo.remove(id);
@@ -135,15 +164,20 @@ export async function handleLinkRequest(
   }
 
   if (request.route === "add" && request.method === "POST") {
+    if (deps.catalogOnly?.()) return restricted();
     return addLink(repo, request.body, deps);
   }
 
   if (request.route === "find" && request.method === "POST") {
-    return findShows(request.body, deps);
+    if (deps.catalogOnly?.()) return restricted();
+    const result = await findShows(request.body, deps);
+    return deps.catalogOnly?.() ? restricted() : result;
   }
 
   if (request.route === "library" && request.method === "GET") {
-    return libraryShows(deps);
+    if (deps.catalogOnly?.()) return restricted();
+    const result = await libraryShows(deps);
+    return deps.catalogOnly?.() ? restricted() : result;
   }
 
   return json(404, { error: "Not found" });
@@ -161,7 +195,7 @@ export async function handlePhoneRequest(
     request.route === "timer"
   ) {
     if (!actions) return json(503, { error: "Not ready" });
-    return handleRemote(repo, request, actions);
+    return handleRemote(repo, request, deps, actions);
   }
   return handleLinkRequest(repo, request, deps);
 }
@@ -169,13 +203,21 @@ export async function handlePhoneRequest(
 async function handleRemote(
   repo: AllowlistRepository,
   request: LinkRequest,
+  deps: LinkHandlerDeps,
   actions: PhoneActions,
 ): Promise<LinkHandlerResult> {
-  if (request.route === "remote" && request.method === "GET") {
+  if (request.method === "GET" && (request.route === "remote" || request.route === "now")) {
     const snapshot = actions.snapshot();
+    const catalogOnly = deps.catalogOnly?.() ?? false;
+    const entries = (catalogOnly || request.route === "remote") ? visibleEntries(repo, deps) : [];
+    const currentId = catalogOnly && !entries.some((entry) => entry.id === snapshot.currentId)
+      ? null : snapshot.currentId;
+    const mode = catalogOnly ? { catalogOnly: true } : {};
+    if (request.route === "now") return json(200, { id: currentId, ...mode });
     return json(200, {
-      links: repo.list().map(toView),
-      currentId: snapshot.currentId,
+      ...mode,
+      links: entries.map(toView),
+      currentId,
       phase: snapshot.phase,
       watchMin: snapshot.watchMin,
       restMin: snapshot.restMin,
@@ -183,12 +225,8 @@ async function handleRemote(
     });
   }
 
-  if (request.route === "now" && request.method === "GET") {
-    return json(200, { id: actions.snapshot().currentId });
-  }
-
   if (request.route === "now" && request.method === "PUT") {
-    return setCurrentChannel(repo, request.body, actions);
+    return setCurrentChannel(repo, request.body, deps, actions);
   }
 
   if (request.route === "timer" && request.method === "PUT") {
@@ -201,10 +239,11 @@ async function handleRemote(
 async function setCurrentChannel(
   repo: AllowlistRepository,
   rawBody: string,
+  deps: LinkHandlerDeps,
   actions: PhoneActions,
 ): Promise<LinkHandlerResult> {
   const id = readId(rawBody);
-  if (!id || !repo.list().some((entry) => entry.id === id)) {
+  if (!id || !visibleEntries(repo, deps).some((entry) => entry.id === id)) {
     return json(404, { error: MISSING });
   }
   if (actions.snapshot().phase === "Playing") {
@@ -315,6 +354,7 @@ async function findShows(
     }
     const cards: ShowCard[] = [];
     for (const choice of classified.choices) {
+      if (deps.catalogOnly?.()) return restricted();
       const meta =
         choice.kind === "Video"
           ? await deps.catalog.video(choice.id)
@@ -370,6 +410,10 @@ async function addLink(
     } catch {
       meta = null;
     }
+  }
+  if (deps.catalogOnly?.()) return restricted();
+  if (repo.list().some((entry) => entry.id === parsed.value.id)) {
+    return json(409, { error: DUPLICATE });
   }
   const title = meta?.title.trim() || parsed.value.id;
   const entry: AllowlistEntry = {

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { validatePolicy } from "@littleplay/core";
 import { AllowlistRepository, migrateAllowlistTables } from "../data/allowlistRepo";
 import { createAllowlistMemorySql } from "../data/memoryAllowlistSql";
+import { PRESET_PLAYLISTS } from "../content/presetPlaylists";
 import {
   handleLinkRequest,
   handlePhoneRequest,
@@ -425,5 +426,84 @@ describe("phone remote", () => {
     expect(phoneChannelId("Resting", "live", "cursor")).toBe("cursor");
     expect(phoneChannelId("AwaitingConfirmation", "live", null)).toBe("live");
     expect(phoneChannelId("Setup", null, null)).toBeNull();
+  });
+});
+
+describe("enrolled phone catalog", () => {
+  const preset = PRESET_PLAYLISTS[0]!;
+  const deps = { now, catalogOnly: () => true };
+  const request = (method: string, route: string, payload: unknown = {}, entryId = "") =>
+    ({ method, route, body: JSON.stringify(payload), entryId });
+  const snapshot: PhoneSnapshot = {
+    phase: "Playing", watchMin: 15, restMin: 30, remainingMs: 3000, currentId: "custom",
+  };
+
+  it("adds genuine built-in shows idempotently and ignores client-supplied metadata", async () => {
+    const db = repo();
+    const list = await handleLinkRequest(db, request("GET", "presets"), deps);
+    expect(JSON.parse(list.body).cards.map((card: {id: string}) => card.id)).toContain(preset.id);
+    const put = request("PUT", "presets", { id: preset.id, kind: "Video", title: "Fake", url: "https://other.com" });
+    const first = await handleLinkRequest(db, put, deps);
+    const second = await handleLinkRequest(db, put, deps);
+    expect(first.changed).toBe(true);
+    expect(second.changed).toBe(false);
+    expect(db.list()).toHaveLength(1);
+    expect(db.list()[0]).toMatchObject({ id: preset.id, kind: preset.kind, title: preset.title, source: "Catalog" });
+    expect((await handleLinkRequest(db, request("PUT", "presets", { id: "custom" }), deps)).status).toBe(400);
+    expect((await handleLinkRequest(db, put, { now })).status).toBe(404);
+  });
+
+  it("filters legacy rows by catalog ID and kind and preserves hidden selections", async () => {
+    const db = repo();
+    seed(db, "custom", "Hidden");
+    seed(db, preset.id, "Wrong kind"); // first preset is a playlist
+    const realVideo = PRESET_PLAYLISTS.find(p => p.kind === "Video")!;
+    seed(db, realVideo.id, "Saved before enrollment");
+    const tune = vi.fn(async () => {});
+    const remote = actions(snapshot, { tune });
+    const getRemote = await handlePhoneRequest(db, request("GET", "remote"), deps, remote);
+    expect(JSON.parse(getRemote.body)).toMatchObject({
+      currentId: null, catalogOnly: true, links: [{ id: realVideo.id, title: "Saved before enrollment" }],
+    });
+    expect(JSON.parse((await handlePhoneRequest(db, request("GET", "now"), deps, remote)).body).id).toBeNull();
+    for (const id of ["custom", preset.id]) {
+      expect((await handlePhoneRequest(db, request("PUT", "now", {id}), deps, remote)).status).toBe(404);
+      expect((await handleLinkRequest(db, request("DELETE", "remove", {}, id), deps)).status).toBe(404);
+    }
+    expect(tune).not.toHaveBeenCalled();
+    expect((await handlePhoneRequest(db, request("PUT", "now", {id: realVideo.id}), deps, remote)).status).toBe(200);
+    expect(tune).toHaveBeenCalledWith(realVideo.id);
+    expect((await handleLinkRequest(db, request("DELETE", "remove", {}, realVideo.id), deps)).status).toBe(200);
+    expect(db.list()).toHaveLength(2);
+  });
+
+  it("does not call discovery, library or URL lookups in catalog mode", async () => {
+    const db = repo();
+    const lookup = vi.fn();
+    const catalog = { video: lookup, playlist: lookup, channelUploads: lookup, search: lookup, library: lookup };
+    for (const attempt of [
+      request("POST", "add", { url: preset.url }),
+      request("POST", "find", { text: "little bear" }),
+      request("POST", "find", { text: preset.url }),
+      request("GET", "library"),
+    ]) {
+      expect((await handleLinkRequest(db, attempt, { ...deps, catalog, lookup })).status).toBe(403);
+    }
+    expect(lookup).not.toHaveBeenCalled();
+    expect(db.list()).toHaveLength(0);
+  });
+
+  it("does not persist a URL lookup that completed after enrollment", async () => {
+    const db = repo();
+    let enrolled = false;
+    const response = await handleLinkRequest(db, request("POST", "add", { url: preset.url }), {
+      now, catalogOnly: () => enrolled,
+      lookup: async () => {
+        enrolled = true;
+        return { title: "From a stale page", thumbnailUrl: null };
+      },
+    });
+    expect(response.status).toBe(403);
+    expect(db.list()).toHaveLength(0);
   });
 });

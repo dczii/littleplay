@@ -1,6 +1,9 @@
 {
   "platforms": ["android"],
   "android": {
-    "modules": ["expo.modules.androididentity.AndroidIdentityModule"]
+    "modules": [
+      "expo.modules.androididentity.AndroidIdentityModule",
+      "expo.modules.androididentity.LittlePlaySubscriptionsModule"
+    ]
   }
 }

@@ -21,6 +21,7 @@ import { duration, EASE_OUT, popScaleFrom } from "../../theme/motion";
 import { usePressScale } from "../motion/usePressScale";
 import type { AllowlistRepository } from "../../data/allowlistRepo";
 import { PRESET_PLAYLISTS } from "../../content/presetPlaylists";
+import { filterPresetEntries, presetEntry } from "../../subscriptions/catalog";
 
 function posterUrl(url: string): string {
   return url.replace("/hqdefault.jpg", "/mqdefault.jpg");
@@ -30,6 +31,7 @@ type Props = {
   allowlist: AllowlistRepository;
   onSaved: (entries: AllowlistEntry[]) => void;
   onBack?: () => void;
+  catalogOnly?: boolean;
   mode?: "wizard" | "manage";
 };
 
@@ -164,17 +166,18 @@ export function ChooseContentScreen({
   allowlist,
   onSaved,
   onBack,
+  catalogOnly = false,
   mode = "wizard",
 }: Props) {
   const { s, compact } = useLayout();
   const [selected, setSelected] = useState<Map<string, AllowlistEntry>>(
-    () =>
-      new Map(
-        allowlist
-          .list()
-          .filter((entry) => entry.source === "Catalog")
-          .map((entry) => [entry.id, entry]),
-      ),
+    () => {
+      const entries = allowlist.list();
+      const initial = catalogOnly
+        ? filterPresetEntries(entries)
+        : entries.filter((entry) => entry.source === "Catalog");
+      return new Map(initial.map((entry) => [entry.id, entry]));
+    },
   );
   const initialIds = useRef(new Set(selected.keys()));
 
@@ -188,16 +191,7 @@ export function ChooseContentScreen({
         next.delete(id);
         return next;
       }
-      next.set(id, {
-        id: preset.id,
-        kind: preset.kind,
-        title: preset.title,
-        thumbnailUrl: preset.thumbnailUrl,
-        embeddable: preset.kind === "Video" ? true : null,
-        source: "Catalog",
-        addedAtWallMs: Date.now(),
-        lastProbedWallMs: null,
-      });
+      next.set(id, presetEntry(preset, Date.now()));
       return next;
     });
   }
@@ -206,7 +200,7 @@ export function ChooseContentScreen({
   const hasChanges =
     selected.size !== initialIds.current.size ||
     [...selected.keys()].some((id) => !initialIds.current.has(id));
-  const manualCount = allowlist
+  const manualCount = catalogOnly ? 0 : allowlist
     .list()
     .filter((entry) => entry.source !== "Catalog").length;
   const saveDisabled =
@@ -224,7 +218,7 @@ export function ChooseContentScreen({
             ? compact
               ? "Tap a show to add or remove it, then save your changes."
               : "Press OK to add or remove shows, then save your changes."
-            : "Pick one or more shows. No YouTube sign-in needed."
+            : catalogOnly ? "Pick one or more built-in shows." : "Pick one or more shows. No YouTube sign-in needed."
         }
       />
       {/* Android's ScrollView scrolls the focused card into view on D-pad moves. */}
@@ -276,7 +270,17 @@ export function ChooseContentScreen({
           label={managing ? "Save changes" : "Save playlists"}
           disabled={saveDisabled}
           onPress={() => {
-            allowlist.replaceSource("Catalog", [...selected.values()]);
+            if (catalogOnly) {
+              // Apply the parent's edits without replacing hidden or concurrently added phone entries.
+              for (const id of initialIds.current) {
+                if (!selected.has(id)) allowlist.remove(id);
+              }
+              for (const [id, entry] of selected) {
+                if (!initialIds.current.has(id)) allowlist.upsert(entry);
+              }
+            } else {
+              allowlist.replaceSource("Catalog", [...selected.values()]);
+            }
             onSaved(allowlist.list());
           }}
         />

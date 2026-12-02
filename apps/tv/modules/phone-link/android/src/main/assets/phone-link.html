@@ -42,6 +42,7 @@
         flex-wrap: wrap;
         gap: 0.5rem;
       }
+      form[hidden], #choose-shows[hidden] { display: none; }
       input {
         flex: 1;
         min-width: 0;
@@ -51,6 +52,40 @@
         border: 1px solid rgba(255, 255, 255, 0.2);
         background: #121c2b;
         color: inherit;
+      }
+      .search-field {
+        position: relative;
+        display: flex;
+        flex: 1;
+        min-width: 0;
+      }
+      .search-field input {
+        padding-right: 2.75rem;
+      }
+      .search-field .clear-search {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 2.75rem;
+        padding: 0;
+        background: transparent;
+        color: #94a3b8;
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+      }
+      .search-field input:placeholder-shown + .clear-search {
+        visibility: hidden;
+      }
+      .clear-search:focus-visible {
+        outline: 2px solid #ff7657;
+        outline-offset: -4px;
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .search-field .clear-search:hover {
+          color: #f5f2ea;
+        }
       }
       button {
         font-size: 1rem;
@@ -490,7 +525,7 @@
   </head>
   <body>
     <main>
-      <h1>YouTube links</h1>
+      <h1 id="page-title">Channels</h1>
       <p class="lead">
         Channels changes what is playing. Minutes sets watch and break time.
         Stay on the same Wi-Fi.
@@ -535,14 +570,23 @@
             <span class="volume-value" id="volume-value" aria-hidden="true">—</span>
             <span class="volume-status" id="volume-status" role="status"></span>
           </div>
-          <form id="add-form">
-            <input
-              id="url"
-              type="text"
-              placeholder="Paste a link or a show name"
-              autocomplete="off"
-              enterkeyhint="search"
-            />
+          <button type="button" id="choose-shows" hidden>Choose built-in shows</button>
+          <form id="add-form" hidden>
+            <div class="search-field">
+              <input
+                id="url"
+                type="text"
+                placeholder="Paste a link or a show name"
+                autocomplete="off"
+                enterkeyhint="search"
+                aria-label="YouTube link or show name"
+              />
+              <button id="clear-search" class="clear-search" type="button" aria-label="Clear search">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+                </svg>
+              </button>
+            </div>
             <button id="paste" class="ghost" type="button">Paste</button>
             <button id="add" type="submit">Find</button>
           </form>
@@ -591,7 +635,7 @@
         <div class="sheet-grab" aria-hidden="true"></div>
         <div class="sheet-head">
           <div>
-            <p class="kind">Search</p>
+            <p class="kind" id="sheet-kind">Search</p>
             <h2 id="search-title"></h2>
           </div>
           <button type="button" id="search-close" class="ghost">Close</button>
@@ -610,6 +654,7 @@
       const api = base + "/api/links";
       const findApi = base + "/api/find";
       const libraryApi = base + "/api/library";
+      const presetsApi = base + "/api/presets";
       const remoteApi = base + "/api/remote";
       const nowApi = base + "/api/now";
       const volumeApi = base + "/api/volume";
@@ -624,7 +669,9 @@
       const volumeValue = document.getElementById("volume-value");
       const volumeStatus = document.getElementById("volume-status");
       const form = document.getElementById("add-form");
+      const chooseShows = document.getElementById("choose-shows");
       const input = document.getElementById("url");
+      const clearSearchButton = document.getElementById("clear-search");
       const addButton = document.getElementById("add");
       const pasteButton = document.getElementById("paste");
       const libraryEl = document.getElementById("library");
@@ -660,6 +707,7 @@
       let searchQuery = "";
       let searchToken = null;
       let searchGen = 0;
+      let catalogOnly = null;
       let sheetCloseTimer = null;
 
       function setError(message) {
@@ -763,7 +811,7 @@
         if (!links.length) {
           const empty = document.createElement("li");
           empty.className = "empty";
-          empty.textContent = "No links yet.";
+          empty.textContent = catalogOnly ? "Choose a built-in show to get started." : "No links yet.";
           listEl.appendChild(empty);
           return;
         }
@@ -798,7 +846,8 @@
           anchor.target = "_blank";
           anchor.rel = "noreferrer";
           anchor.textContent = link.url;
-          copy.append(kind, title, anchor);
+          copy.append(kind, title);
+          if (!catalogOnly) copy.appendChild(anchor);
           const actions = document.createElement("div");
           actions.className = "actions";
           const remove = document.createElement("button");
@@ -925,6 +974,18 @@
         if (!res.ok) throw new Error("load");
         const data = await res.json();
         shownId = typeof data.currentId === "string" ? data.currentId : null;
+        const nextMode = data.catalogOnly === true;
+        if (catalogOnly !== nextMode) {
+          catalogOnly = nextMode;
+          form.hidden = catalogOnly;
+          chooseShows.hidden = !catalogOnly;
+          document.getElementById("page-title").textContent = catalogOnly ? "Channels" : "YouTube links";
+          document.getElementById("sheet-kind").textContent = catalogOnly ? "Catalog" : "Search";
+          if (!sheetEl.hidden) closeSheet();
+          libraryEl.replaceChildren();
+          libraryNote.hidden = true;
+          if (!catalogOnly) loadLibrary().catch(function () { libraryNote.hidden = true; });
+        }
         watchMin = Number.isFinite(data.watchMin) ? data.watchMin : null;
         restMin = Number.isFinite(data.restMin) ? data.restMin : null;
         phaseEl.textContent = phaseLine(data);
@@ -951,6 +1012,10 @@
           const res = await fetch(nowApi);
           if (!res.ok) return;
           const data = await res.json();
+          if ((data.catalogOnly === true) !== catalogOnly) {
+            await loadRemote();
+            return;
+          }
           const id = typeof data.id === "string" ? data.id : "";
           if (!id || id === shownId) {
             bannerEl.hidden = true;
@@ -1022,7 +1087,7 @@
         if (sheetEl.classList.contains("is-open")) return;
         sheetEl.hidden = true;
         document.body.classList.remove("sheet-open");
-        input.focus();
+        (catalogOnly ? chooseShows : input).focus();
       }
 
       function onSheetEnd(event) {
@@ -1063,7 +1128,7 @@
         sheetCloseTimer = setTimeout(finishClose, 360);
       }
 
-      function renderCards(container, cards, append, fromSearch) {
+      function renderCards(container, cards, append, fromSearch, builtIn) {
         if (!append) container.replaceChildren();
         for (const card of cards) {
           const item = document.createElement("article");
@@ -1095,25 +1160,26 @@
           }
           const add = document.createElement("button");
           add.type = "button";
-          add.textContent = "Add";
+          add.disabled = !!builtIn && lastLinks.some(function (link) { return link.id === card.id; });
+          add.textContent = add.disabled ? "Added" : "Add";
           add.addEventListener("click", function () {
-            addChosen(card.url, add, fromSearch);
+            addChosen(card, add, fromSearch, builtIn);
           });
           item.append(copy, add);
           container.appendChild(item);
         }
       }
 
-      async function addChosen(url, button, fromSearch) {
+      async function addChosen(card, button, fromSearch, builtIn) {
         const report = fromSearch ? setSheetStatus : setError;
         report("");
         button.disabled = true;
         let added = false;
         try {
-          const res = await fetch(api, {
-            method: "POST",
+          const res = await fetch(builtIn ? presetsApi : api, {
+            method: builtIn ? "PUT" : "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ url: url }),
+            body: JSON.stringify(builtIn ? { id: card.id } : { url: card.url }),
           });
           const data = await res.json().catch(function () {
             return {};
@@ -1189,6 +1255,7 @@
         const res = await fetch(libraryApi);
         if (!res.ok) return;
         const data = await res.json();
+        if (catalogOnly) return;
         const cards = Array.isArray(data.cards) ? data.cards : [];
         if (data.connected && cards.length) {
           libraryNote.hidden = false;
@@ -1203,8 +1270,28 @@
         }
       }
 
+      chooseShows.addEventListener("click", async function () {
+        const gen = ++searchGen;
+        sheetTitle.textContent = "Choose shows";
+        sheetList.replaceChildren();
+        sheetMore.hidden = true;
+        setSheetStatus("Loading…");
+        openSheet();
+        try {
+          const res = await fetch(presetsApi);
+          if (!res.ok) throw new Error("load");
+          const data = await res.json();
+          if (gen !== searchGen || !catalogOnly) return;
+          renderCards(sheetList, data.cards, false, true, true);
+          setSheetStatus("");
+        } catch (_err) {
+          if (gen === searchGen) setSheetStatus("Could not load shows. Close and try again.");
+        }
+      });
+
       form.addEventListener("submit", async function (event) {
         event.preventDefault();
+        if (catalogOnly !== false) return;
         const text = input.value.trim();
         if (!text) {
           setError("Paste a YouTube link or type a show name.");
@@ -1221,6 +1308,12 @@
         } finally {
           addButton.disabled = false;
         }
+      });
+
+      clearSearchButton.addEventListener("click", function () {
+        input.value = "";
+        setError("");
+        input.focus();
       });
 
       pasteButton.addEventListener("click", async function () {
@@ -1283,9 +1376,6 @@
       });
 
       showTab(tabFromHash());
-      loadLibrary().catch(function () {
-        libraryNote.hidden = true;
-      });
       loadRemote().catch(function () {
         setError("Can't reach the TV. Stay on the same Wi-Fi and keep LittlePlay open.");
       });

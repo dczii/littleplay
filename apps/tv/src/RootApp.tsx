@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { StatusBar } from "expo-status-bar";
 import { BackHandler, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
@@ -17,57 +17,58 @@ import { ChooseContentScreen } from "./ui/screens/ChooseContentScreen";
 import { colors } from "./theme/tokens";
 import { duration, EASE_OUT } from "./theme/motion";
 import { ScreenShell } from "./ui/components/ScreenChrome";
+import { subscriptionsEnabled } from "./subscriptions/config";
+import { filterPresetEntries } from "./subscriptions/catalog";
+import { useParentFlow } from "./subscriptions/useParentFlow";
 import { ScreenFade } from "./ui/motion/ScreenFade";
 
 export default function RootApp() {
   const reducedMotion = useReducedMotion();
   const session = useAppSession();
+  const parent = useParentFlow(session);
+  const entries = useMemo(() => parent.catalogOnly
+    ? filterPresetEntries(session.allowlistEntries)
+    : session.allowlistEntries, [parent.catalogOnly, session.allowlistEntries]);
   const player = usePlayerSession();
   const playback = usePlaybackController({
     phase: session.snapshot?.phase,
     kv: session.kv,
-    entries: session.allowlistEntries,
+    entries,
     player,
     confirmWatching: session.confirmWatching,
   });
 
+  const { bindPhonePlayback, closeContent, closeSettings, contentRoute, showSettings } = session;
+  const { currentChannelId, tuneChannel } = playback;
+  const { back, canBack } = parent;
+  const phase = session.snapshot?.phase;
+
   useEffect(() => {
-    session.bindPhonePlayback({
-      currentId: playback.currentChannelId,
-      tune: playback.tuneChannel,
-    });
-  }, [session.bindPhonePlayback, playback.currentChannelId, playback.tuneChannel]);
+    bindPhonePlayback({ currentId: currentChannelId, tune: tuneChannel });
+  }, [bindPhonePlayback, currentChannelId, tuneChannel]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (session.contentRoute) {
-        session.closeContent();
+      if (canBack) {
+        back();
         return true;
       }
-      if (session.showSettings) {
-        session.closeSettings();
+      if (contentRoute) {
+        closeContent();
         return true;
       }
-      if (session.snapshot?.phase === "Playing") {
+      if (showSettings) {
+        closeSettings();
+        return true;
+      }
+      if (phase === "Playing") {
         moveTaskToBack();
         return true;
       }
-      if (
-        session.snapshot?.phase === "Resting" ||
-        session.snapshot?.phase === "AwaitingConfirmation"
-      ) {
-        return true;
-      }
-      return false;
+      return phase === "Resting" || phase === "AwaitingConfirmation";
     });
     return () => sub.remove();
-  }, [
-    session.showSettings,
-    session.contentRoute,
-    session.snapshot?.phase,
-    session.closeSettings,
-    session.closeContent,
-  ]);
+  }, [canBack, back, contentRoute, closeContent, showSettings, closeSettings, phase]);
 
   if (session.bootError) {
     return (
@@ -88,7 +89,36 @@ export default function RootApp() {
     );
   }
 
-  const showChoose = session.contentRoute === "choose";
+  const mustChoose = parent.catalogOnly && !session.showSettings &&
+    session.snapshot.phase === "AwaitingConfirmation" && entries.length === 0;
+  const showChoose = session.contentRoute === "choose" || mustChoose;
+  const settings = (
+    <ParentSettingsScreen
+      snapshot={parent.catalogOnly && session.basicPolicy
+        ? { ...session.snapshot, policy: session.basicPolicy }
+        : session.snapshot}
+      allowlistCount={entries.length}
+      onChangePolicy={session.changePolicy}
+      onResetCycle={session.resetCycle}
+      onManageContent={session.openChoose}
+      onClose={session.closeSettings}
+      phoneUrl={session.phoneUrl}
+      phoneLinkOffline={session.phoneLinkOffline}
+      onAccount={subscriptionsEnabled ? parent.openAccount : undefined}
+      onRoutines={parent.openRoutines}
+      catalogOnly={parent.catalogOnly}
+    />
+  );
+  const choose = showChoose && session.allowlistRepo ? (
+    <ChooseContentScreen
+      key={parent.catalogOnly ? "enrolled" : "legacy"}
+      allowlist={session.allowlistRepo}
+      mode={mustChoose ? "wizard" : "manage"}
+      onSaved={session.onPlaylistsUpdated}
+      onBack={mustChoose ? undefined : session.closeContent}
+      catalogOnly={parent.catalogOnly}
+    />
+  ) : null;
 
   let screenKey = "boot";
   let screen = (
@@ -97,35 +127,24 @@ export default function RootApp() {
     </ScreenShell>
   );
 
-  if (showChoose && session.allowlistRepo) {
+  if (parent.loading) {
+    screenKey = "parent-loading";
+    screen = <ScreenShell><Text style={styles.body}>Starting…</Text></ScreenShell>;
+  } else if (parent.panel && session.snapshot.phase !== "Playing") {
+    screenKey = parent.panelKey ?? "parent";
+    screen = parent.panel;
+  } else if (choose && (!parent.catalogOnly || session.snapshot.phase !== "Playing")) {
     screenKey = "content-choose";
-    screen = (
-      <ChooseContentScreen
-        allowlist={session.allowlistRepo}
-        mode="manage"
-        onSaved={session.onPlaylistsUpdated}
-        onBack={session.closeContent}
-      />
-    );
+    screen = choose;
   } else if (session.showSettings && session.snapshot.phase !== "Playing") {
     screenKey = "settings";
-    screen = (
-      <ParentSettingsScreen
-        snapshot={session.snapshot}
-        allowlistCount={session.allowlistEntries.length}
-        onChangePolicy={session.changePolicy}
-        onResetCycle={session.resetCycle}
-        onManageContent={() => session.openChoose()}
-        onClose={session.closeSettings}
-        phoneUrl={session.phoneUrl}
-        phoneLinkOffline={session.phoneLinkOffline}
-      />
-    );
+    screen = settings;
   } else if (session.wizardStep === "timerSetup") {
     screenKey = "wizard-timer";
     screen = (
       <TimerSetupScreen
         onSave={session.completeSetup}
+        catalogOnly={parent.catalogOnly}
         phoneUrl={session.phoneUrl}
         phoneLinkOffline={session.phoneLinkOffline}
       />
@@ -135,16 +154,16 @@ export default function RootApp() {
     screen = (
       <ReadyScreen
         snapshot={session.snapshot}
-        allowlistEmpty={session.allowlistEntries.length === 0}
+        allowlistEmpty={entries.length === 0}
         continueBusy={playback.ui.continueBusy}
         noPlayable={playback.ui.noPlayableOnConfirm}
         continueError={playback.ui.continueError}
-        nextTitle={session.allowlistEntries[0]?.title ?? null}
-        nextThumbnailUrl={session.allowlistEntries[0]?.thumbnailUrl ?? null}
+        nextTitle={entries[0]?.title ?? null}
+        nextThumbnailUrl={entries[0]?.thumbnailUrl ?? null}
         onContinue={() => {
           void playback.continueWatching();
         }}
-        onOpenSettings={session.openSettings}
+        onOpenSettings={parent.openSettings}
       />
     );
   } else if (session.snapshot.phase === "Resting") {
@@ -152,7 +171,7 @@ export default function RootApp() {
     screen = (
       <RestScreen
         snapshot={session.snapshot}
-        onOpenSettings={session.openSettings}
+        onOpenSettings={parent.openSettings}
       />
     );
   } else if (session.snapshot.phase === "Playing") {
@@ -172,11 +191,11 @@ export default function RootApp() {
           onTuneChannel={(entryId) => {
             void playback.tuneChannel(entryId);
           }}
-          onOpenSettings={session.openSettings}
-          settingsOpen={session.showSettings}
+          onOpenSettings={parent.openSettings}
+          settingsOpen={Boolean(parent.panel) || session.showSettings}
           onHoldPosition={playback.holdPosition}
         />
-        {session.showSettings ? (
+        {session.showSettings || parent.panel ? (
           <Animated.View
             entering={
               reducedMotion
@@ -190,16 +209,7 @@ export default function RootApp() {
             }
             style={styles.settingsCover}
           >
-            <ParentSettingsScreen
-              snapshot={session.snapshot}
-              allowlistCount={session.allowlistEntries.length}
-              onChangePolicy={session.changePolicy}
-              onResetCycle={session.resetCycle}
-              onManageContent={() => session.openChoose()}
-              onClose={session.closeSettings}
-              phoneUrl={session.phoneUrl}
-              phoneLinkOffline={session.phoneLinkOffline}
-            />
+            {parent.panel ?? choose ?? settings}
           </Animated.View>
         ) : null}
       </View>

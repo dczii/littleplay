@@ -1,6 +1,7 @@
 const {
   AndroidConfig,
   withAndroidManifest,
+  withGradleProperties,
   withMainActivity,
 } = require("expo/config-plugins");
 
@@ -62,6 +63,17 @@ function keepAllScreenSizes(manifestXml) {
 }
 
 function withLittlePlay(config) {
+  config = withGradleProperties(config, (mod) => {
+    const key = "littleplay.subscriptionsEnabled";
+    mod.modResults = mod.modResults.filter((item) => item.type !== "property" || item.key !== key);
+    mod.modResults.push({
+      type: "property",
+      key,
+      value: mod.extra?.subscriptionsEnabled === true ? "true" : "false",
+    });
+    return mod;
+  });
+
   config = withAndroidManifest(config, (mod) => {
     const manifestXml = mod.modResults;
     ensureUsesFeature(manifestXml, "android.hardware.touchscreen", false);

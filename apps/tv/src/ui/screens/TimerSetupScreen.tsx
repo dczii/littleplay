@@ -10,12 +10,14 @@ type Props = {
   onSave: (watchMin: number, restMin: number) => string | null;
   phoneUrl: string | null;
   phoneLinkOffline: boolean;
+  catalogOnly?: boolean;
 };
 
 export function TimerSetupScreen({
   onSave,
   phoneUrl,
   phoneLinkOffline,
+  catalogOnly = false,
 }: Props) {
   const { s, compact } = useLayout();
   const [watchMin, setWatchMin] = useState(15);
@@ -23,7 +25,9 @@ export function TimerSetupScreen({
   const [error, setError] = useState<string | null>(null);
   const wifiHint = phoneLinkOffline
     ? "Connect to Wi‑Fi"
-    : "Same Wi‑Fi. Scan from another device to add or remove YouTube links.";
+    : catalogOnly
+      ? "Scan on the same Wi‑Fi to choose built-in shows."
+      : "Same Wi‑Fi. Scan from another device to add or remove YouTube links.";
   const region = (
     <>
       <View
@@ -63,7 +67,11 @@ export function TimerSetupScreen({
         {phoneUrl ? (
           <View
             style={[styles.qrCard, { borderRadius: s(8) }]}
-            accessibilityLabel="QR code to add YouTube links from another device"
+            accessibilityLabel={
+              catalogOnly
+                ? "QR code to choose built-in shows"
+                : "QR code to add YouTube links from another device"
+            }
           >
             <QRCode
               value={phoneUrl}
@@ -87,9 +95,11 @@ export function TimerSetupScreen({
         section="Parent setup"
         title="Set a healthy rhythm"
         subtitle={
-          compact
-            ? "Choose watch and break time. Add shows in the app, or scan the code from another device on this Wi‑Fi."
-            : "Choose watch and break time. Scan the code to add shows from your phone."
+          catalogOnly
+            ? "Set watch and break time, then choose your shows."
+            : compact
+              ? "Choose watch and break time. Add shows in the app, or scan the code from another device on this Wi‑Fi."
+              : "Choose watch and break time. Scan the code to add shows from your phone."
         }
       />
       {compact ? (
@@ -116,7 +126,7 @@ export function TimerSetupScreen({
           <View />
         )}
         <TvButton
-          label="Save timers"
+          label={catalogOnly ? "Choose shows" : "Save timers"}
           onPress={() => {
             const err = onSave(watchMin, restMin);
             if (err) setError(err);

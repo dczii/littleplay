@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="supabase-url" content="https://makgzskniglyqephoexg.supabase.co">
+  <meta name="supabase-publishable-key" content="">
+  <title>Delete your Little Play account</title>
+  <style>
+    :root { font: 17px/1.55 system-ui,sans-serif; color: #172642; background: #f8f8f4; }
+    main { max-width: 36rem; margin: 10vh auto; padding: 1.4rem; }
+    h1 { line-height: 1.12; }
+    button { background: #233953; color: white; border: 0; border-radius: .6rem; padding: .75rem 1rem; font: inherit; }
+    button:disabled { opacity: .6; }
+    button:focus-visible, a:focus-visible { outline: 3px solid #00878c; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Delete your Little Play account</h1>
+    <p>Sign in with the Google account you use in Little Play. Deleting your account permanently removes your parent profile and purchase records. We retain a fingerprint of your Google account and the original trial dates to enforce the one-trial limit.</p>
+    <p>To stop future charges, <a href="https://play.google.com/store/account/subscriptions">cancel your subscription in Google Play</a>. Device settings and shows can be cleared in Android Settings.</p>
+    <button id="signin">Continue with Google</button>
+    <button id="remove" hidden>Permanently delete my account</button>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script type="module">
+    const base = document.querySelector('meta[name="supabase-url"]').content;
+    const key = document.querySelector('meta[name="supabase-publishable-key"]').content;
+    const signin = document.querySelector("#signin");
+    const remove = document.querySelector("#remove");
+    const status = document.querySelector("#status");
+    const verifierKey = "littleplay-delete-pkce";
+    const page = location.origin + location.pathname;
+    let accessToken;
+    function encode(bytes) {
+      return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+    async function run(action) {
+      signin.disabled = remove.disabled = true;
+      try { await action(); }
+      catch { status.textContent = "The request could not be completed. Please try again."; }
+      finally { signin.disabled = remove.disabled = false; }
+    }
+    signin.onclick = () => run(async () => {
+      const verifier = encode(crypto.getRandomValues(new Uint8Array(48)));
+      const challenge = encode(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+      sessionStorage.setItem(verifierKey, verifier);
+      const url = new URL(base + "/auth/v1/authorize");
+      url.search = new URLSearchParams({provider: "google", redirect_to: page, code_challenge: challenge,
+        code_challenge_method: "s256", prompt: "select_account"});
+      location.assign(url);
+    });
+    remove.onclick = () => run(async () => {
+      const result = await fetch(base + "/functions/v1/delete-account", {method: "POST",
+        headers: {apikey: key, Authorization: "Bearer " + accessToken}});
+      if (!result.ok) throw Error();
+      accessToken = undefined;
+      remove.hidden = true;
+      status.textContent = "Your Little Play account has been deleted.";
+    });
+    const code = new URL(location.href).searchParams.get("code");
+    if (!key) {
+      signin.disabled = true;
+      status.textContent = "Account deletion is available from Account & plan in Little Play.";
+    } else if (code) {
+      history.replaceState({}, "", page);
+      run(async () => {
+        const verifier = sessionStorage.getItem(verifierKey);
+        sessionStorage.removeItem(verifierKey);
+        if (!verifier) throw Error();
+        const response = await fetch(base + "/auth/v1/token?grant_type=pkce", {method: "POST",
+          headers: {apikey: key, "Content-Type": "application/json"},
+          body: JSON.stringify({auth_code: code, code_verifier: verifier})});
+        if (!response.ok) throw Error();
+        const user = await response.json();
+        accessToken = user.access_token;
+        status.textContent = "Signed in as " + user.user.email + ". Confirm deletion using the button above.";
+        signin.hidden = true;
+        remove.hidden = false;
+      });
+    }
+  </script>
+</body>
+</html>

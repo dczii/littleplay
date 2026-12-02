@@ -27,13 +27,25 @@ if (useManagedAndroidSdkVersions) {
   }
 }
 
+def subscriptionsEnabled = providers.gradleProperty("littleplay.subscriptionsEnabled").orElse("false").get() == "true"
+
 android {
   namespace "expo.modules.androididentity"
+  sourceSets.main.java.srcDir(subscriptionsEnabled ? 'src/subscriptions/java' : 'src/basic/java')
   defaultConfig {
     versionCode 1
     versionName "1.0.0"
   }
   lintOptions {
     abortOnError false
+  }
+}
+
+if (subscriptionsEnabled) {
+  dependencies {
+    implementation 'com.android.billingclient:billing:8.1.0'
+    implementation 'androidx.credentials:credentials:1.5.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
   }
 }

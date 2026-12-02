@@ -1,0 +1,50 @@
+# Little Play subscription backend
+
+The app rollout defaults to off. The migration and functions in this directory are deployment sources. Use an isolated test project for sign-in and Play license testers before enabling a build.
+
+## Local verification
+
+With the Supabase CLI, Docker and Deno installed, configure the Google variables below and run these from the repository root.
+
+```sh
+supabase start
+supabase migration up --local
+supabase test db
+deno test --no-config supabase/tests
+deno check --no-config supabase/functions/*/index.ts
+```
+
+## Google sign-in and project secrets
+
+1. Configure Google in Supabase Authentication → Providers. Use the web OAuth client and its secret; add the TV client ID to the list of authorized token audiences. Register the Android application's signing certificate and package `com.littleplay.tv` for native sign-in. The account picker requests an ID token for the web client audience. Register the Supabase callback URL on the Google web client.
+2. For local Auth, set `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` (comma-separated audiences, web client first) and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` before starting Supabase. Local and hosted projects have separate Auth configurations.
+3. Set these Edge Function secrets in the test project. For local functions, use a private env file with `supabase functions serve --env-file <file>`. Keep server credentials out of the Expo app's environment.
+
+| Edge secret | Value |
+| --- | --- |
+| `LITTLEPLAY_GOOGLE_TV_CLIENT_ID`, `LITTLEPLAY_GOOGLE_TV_CLIENT_SECRET` | The Google OAuth client for TVs and Limited Input devices used for parent sign-in. |
+| `LITTLEPLAY_PLAY_SERVICE_ACCOUNT_JSON` | Google service account JSON with Android Publisher API enabled and Play Console permissions to verify and acknowledge purchases for Little Play. |
+| `LITTLEPLAY_PUBSUB_AUDIENCE` | The exact audience configured on the authenticated Pub/Sub push subscription, typically the full HTTPS URL of `play-notifications`. |
+| `LITTLEPLAY_PUBSUB_EMAIL` | The Google service account email selected as the push authentication identity. |
+
+Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to the function runtime. Configure credentials through the project dashboard or CLI secret store. Use secret values only in the designated project.
+
+## Connecting the test deployment
+
+- Apply the SQL migration and deploy the four functions with their checked-in `config.toml` settings. App endpoints validate the signed-in user with Supabase Auth. The TV sign-in endpoint issues temporary pairing handles, and the notification endpoint authenticates Google Pub/Sub independently.
+- In Play Console create subscription `littleplay_plus` with base plans `weekly-prepaid`, `quarterly` and `annual`. The app supplies the parent's opaque Supabase user UUID as the Play obfuscated account ID.
+- Configure Play real-time developer notifications for `com.littleplay.tv`. Grant Google Play publisher access to the topic. Configure an authenticated push subscription targeting `https://<project-ref>.supabase.co/functions/v1/play-notifications`. Grant the Pub/Sub service agent permission to mint the push identity's token. Deliver a Play test notification, then verify purchase, expiry, refund and restore with license testers.
+- Use `web/delete-account.html` for the Play Console web account deletion URL. Set its public project URL and publishable key meta tags, host the file on HTTPS, and add its exact URL to the Supabase Auth redirect allowlist. It uses a Google account picker and PKCE, then asks the signed-in parent to explicitly confirm deletion.
+- Account deletion removes the Supabase parent and linked purchase records. A one-way fingerprint of the Google subject and original trial dates are retained to enforce one trial per Google account. Device settings remain on the device. Google Play manages cancellation and continuing charges separately.
+
+## App API
+
+| Operation | Contract |
+| --- | --- |
+| `rpc/get_access` | Authenticated. Returns `{trialEndsAt, paidUntil, plan, autoRenews, serverTime}`. Dates use ISO timestamps. The trial end remains available after expiry. The paid plan and expiry are null without an active entitlement. |
+| `rpc/start_trial` | Authenticated. Starts seven days using database time, returns the same access shape. Repeat calls keep the original end date. |
+| `tv-auth` | POST `{"action":"start"}` for the verification URL, user code, handle, polling interval and expiry (seconds). POST `{"action":"poll","handle":"…"}` at the given interval until `idToken` is returned. A pending response may specify a longer interval. |
+| `verify-purchase` | POST a Play `purchaseToken` with a Supabase session. Returns `{pending: boolean}`. Confirm access with `get_access` after verification. |
+| `delete-account` | POST with the parent's authenticated session following explicit confirmation. Returns `{deleted:true}`. |
+
+[Google device authorization](https://developers.google.com/identity/protocols/oauth2/limited-input-device) · [Supabase Google sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [Google Play billing backend](https://developer.android.com/google/play/billing/backend) · [Authenticated Pub/Sub push](https://cloud.google.com/pubsub/docs/authenticate-push-subscriptions)

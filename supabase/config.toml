@@ -1,0 +1,18 @@
+project_id = "little-play"
+
+[auth.external.google]
+enabled = true
+# List the web client first, followed by the TV and Android token audiences.
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+
+# These functions authenticate their callers inside the handler. Pub/Sub uses
+# Google OIDC, TV pairing starts before sign-in, and app requests use Auth.
+[functions.tv-auth]
+verify_jwt = false
+[functions.verify-purchase]
+verify_jwt = false
+[functions.play-notifications]
+verify_jwt = false
+[functions.delete-account]
+verify_jwt = false

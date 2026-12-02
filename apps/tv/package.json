@@ -1,6 +1,6 @@
 {
   "name": "tv",
-  "version": "1.2.15",
+  "version": "1.2.16",
   "private": true,
   "main": "expo/AppEntry.js",
   "scripts": {
@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@littleplay/core": "workspace:*",
+    "@supabase/supabase-js": "^2.120.0",
     "android-identity": "file:./modules/android-identity",
     "buffer": "^6.0.3",
     "device-time": "file:./modules/device-time",
@@ -44,6 +45,7 @@
     "react-native-reanimated": "4.5.1",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-svg": "15.12.1",
+    "react-native-url-polyfill": "^3.0.0",
     "react-native-worklets": "0.10.1",
     "youtube-player": "file:./modules/youtube-player"
   },

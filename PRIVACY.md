@@ -8,8 +8,9 @@ when a parent uses the app.
 
 ## Information the app handles
 
-LittlePlay does not require a LittlePlay account and does not send personal
-information to the developer.
+LittlePlay's standard setup works without a LittlePlay account. When the app
+offers parent account enrollment, parents can use Google to sign in for
+trials and subscriptions.
 
 The app stores the following information locally on the device:
 
@@ -34,10 +35,13 @@ receive them.
 
 ## Collection, sharing, and sale
 
-The developer does not collect, sell, rent, or share personal information.
-LittlePlay contains no developer-operated analytics, advertising SDK, or
-remote server. Data sent to Google and YouTube is used to provide the
-YouTube connection, catalog, and playback features requested by the user.
+When a parent enrolls, Supabase stores the Google account identifier and
+profile information used to sign in, trial dates, and verified subscription
+status. Google Play processes payments. LittlePlay sends purchase tokens to
+Google Play to verify access and does not receive payment card details.
+LittlePlay does not sell or rent personal information and contains no
+developer-operated analytics or advertising SDK. Google and YouTube process
+data used for sign-in, billing, YouTube connection, catalog, and playback.
 
 ## Security and retention
 
@@ -45,6 +49,13 @@ Google OAuth tokens are stored using Android secure storage. Other app
 settings are stored in the app's private local storage. Data remains on the
 device until the user removes it, disconnects YouTube where available, clears the
 app's data, or uninstalls the app.
+
+Parents can delete their LittlePlay account from **Parent Settings → Account &
+plan → Delete account**. Account deletion removes the hosted account and
+linked purchase records. LittlePlay retains a one-way identifier derived
+from the Google account and the original trial dates to enforce one trial per
+account. Cancel a recurring subscription in Google Play to stop future
+charges. Parents can also contact the developer below to request deletion.
 
 ## Children
 

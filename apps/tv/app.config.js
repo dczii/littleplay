@@ -21,6 +21,10 @@ module.exports = ({ config }) => {
     ...config,
     extra: {
       ...(config.extra ?? {}),
+      subscriptionsEnabled: process.env.SUBSCRIPTIONS_ENABLED === "true",
+      supabaseUrl: process.env.SUPABASE_URL ?? "",
+      supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY ?? "",
+      googleParentWebClientId: process.env.GOOGLE_PARENT_WEB_CLIENT_ID ?? "",
       youtubeApiKey: process.env.YOUTUBE_API_KEY ?? "",
       youtubeClientId: process.env.YOUTUBE_CLIENT_ID ?? "",
       youtubeClientSecret: process.env.YOUTUBE_CLIENT_SECRET ?? "",

@@ -34,3 +34,11 @@ logo are trademarks of Google LLC.
 ## Release notes — 1.2.9 (17)
 
 The first screen sets watch and break time and shows a QR code for adding shows from a phone.
+
+## Listing addition for the subscription release
+
+LittlePlay offers optional paid weekday and weekend routines. Start a
+seven-day trial with a parent Google account. The trial ends automatically.
+The seven-day prepaid pass ends after seven days. The three-month and annual
+plans renew through Google Play until canceled. Google Play displays the
+total price and renewal terms before purchase.
