@@ -3,19 +3,16 @@
     "name": "LittlePlay",
     "slug": "littleplay",
     "owner": "personal-dczii",
-    "version": "1.2.16",
+    "version": "1.2.17",
     "orientation": "landscape",
     "icon": "./assets/tv-icon.png",
     "userInterfaceStyle": "dark",
     "platforms": [
       "android"
     ],
-    "splash": {
-      "backgroundColor": "#0A101C"
-    },
     "android": {
       "package": "com.littleplay.tv",
-      "versionCode": 24,
+      "versionCode": 25,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
@@ -25,13 +22,11 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/tv-icon.png",
         "backgroundColor": "#0A101C"
-      },
-      "splash": {
-        "backgroundColor": "#0A101C"
       }
     },
     "plugins": [
       "./plugins/withLittlePlay.js",
+      ["expo-splash-screen", { "backgroundColor": "#0A101C" }],
       [
         "@react-native-tvos/config-tv",
         {

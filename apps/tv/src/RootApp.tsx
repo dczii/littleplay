@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { BackHandler, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
@@ -21,11 +21,16 @@ import { subscriptionsEnabled } from "./subscriptions/config";
 import { filterPresetEntries } from "./subscriptions/catalog";
 import { useParentFlow } from "./subscriptions/useParentFlow";
 import { ScreenFade } from "./ui/motion/ScreenFade";
+import { LaunchSplash } from "./ui/screens/LaunchSplash";
 
 export default function RootApp() {
   const reducedMotion = useReducedMotion();
   const session = useAppSession();
   const parent = useParentFlow(session);
+  const [launchFinished, setLaunchFinished] = useState(reducedMotion);
+  const finishLaunch = useCallback(() => setLaunchFinished(true), []);
+  const showingLaunch = !session.bootError &&
+    (!session.snapshot || !launchFinished || parent.loading);
   const entries = useMemo(() => parent.catalogOnly
     ? filterPresetEntries(session.allowlistEntries)
     : session.allowlistEntries, [parent.catalogOnly, session.allowlistEntries]);
@@ -49,6 +54,7 @@ export default function RootApp() {
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (showingLaunch) return false;
       if (canBack) {
         back();
         return true;
@@ -68,7 +74,7 @@ export default function RootApp() {
       return phase === "Resting" || phase === "AwaitingConfirmation";
     });
     return () => sub.remove();
-  }, [canBack, back, contentRoute, closeContent, showSettings, closeSettings, phase]);
+  }, [showingLaunch, canBack, back, contentRoute, closeContent, showSettings, closeSettings, phase]);
 
   if (session.bootError) {
     return (
@@ -80,12 +86,12 @@ export default function RootApp() {
     );
   }
 
-  if (!session.snapshot) {
+  if (!session.snapshot || showingLaunch) {
     return (
-      <ScreenShell>
+      <>
         <StatusBar hidden />
-        <Text style={styles.body}>Starting…</Text>
-      </ScreenShell>
+        <LaunchSplash animate={!launchFinished} onFinished={finishLaunch} />
+      </>
     );
   }
 
@@ -127,10 +133,7 @@ export default function RootApp() {
     </ScreenShell>
   );
 
-  if (parent.loading) {
-    screenKey = "parent-loading";
-    screen = <ScreenShell><Text style={styles.body}>Starting…</Text></ScreenShell>;
-  } else if (parent.panel && session.snapshot.phase !== "Playing") {
+  if (parent.panel && session.snapshot.phase !== "Playing") {
     screenKey = parent.panelKey ?? "parent";
     screen = parent.panel;
   } else if (choose && (!parent.catalogOnly || session.snapshot.phase !== "Playing")) {
