@@ -32,8 +32,8 @@ export default function RootApp() {
   const showingLaunch = !session.bootError &&
     (!session.snapshot || !launchFinished || parent.loading);
   const entries = useMemo(() => parent.catalogOnly
-    ? filterPresetEntries(session.allowlistEntries)
-    : session.allowlistEntries, [parent.catalogOnly, session.allowlistEntries]);
+    ? parent.catalogAvailable ? filterPresetEntries(session.allowlistEntries) : []
+    : session.allowlistEntries, [parent.catalogAvailable, parent.catalogOnly, session.allowlistEntries]);
   const player = usePlayerSession();
   const playback = usePlaybackController({
     phase: session.snapshot?.phase,
@@ -95,7 +95,7 @@ export default function RootApp() {
     );
   }
 
-  const mustChoose = parent.catalogOnly && !session.showSettings &&
+  const mustChoose = parent.catalogOnly && parent.catalogAvailable && !session.showSettings &&
     session.snapshot.phase === "AwaitingConfirmation" && entries.length === 0;
   const showChoose = session.contentRoute === "choose" || mustChoose;
   const settings = (
@@ -117,12 +117,13 @@ export default function RootApp() {
   );
   const choose = showChoose && session.allowlistRepo ? (
     <ChooseContentScreen
-      key={parent.catalogOnly ? "enrolled" : "legacy"}
+      key={`${parent.catalogOnly ? "enrolled" : "legacy"}-${parent.catalogAvailable}`}
       allowlist={session.allowlistRepo}
       mode={mustChoose ? "wizard" : "manage"}
       onSaved={session.onPlaylistsUpdated}
       onBack={mustChoose ? undefined : session.closeContent}
       catalogOnly={parent.catalogOnly}
+      catalogAvailable={parent.catalogAvailable}
     />
   ) : null;
 

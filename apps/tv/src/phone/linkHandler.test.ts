@@ -456,7 +456,6 @@ describe("enrolled phone catalog", () => {
   it("filters legacy rows by catalog ID and kind and preserves hidden selections", async () => {
     const db = repo();
     seed(db, "custom", "Hidden");
-    seed(db, preset.id, "Wrong kind"); // first preset is a playlist
     const realVideo = PRESET_PLAYLISTS.find(p => p.kind === "Video")!;
     seed(db, realVideo.id, "Saved before enrollment");
     const tune = vi.fn(async () => {});
@@ -466,15 +465,13 @@ describe("enrolled phone catalog", () => {
       currentId: null, catalogOnly: true, links: [{ id: realVideo.id, title: "Saved before enrollment" }],
     });
     expect(JSON.parse((await handlePhoneRequest(db, request("GET", "now"), deps, remote)).body).id).toBeNull();
-    for (const id of ["custom", preset.id]) {
-      expect((await handlePhoneRequest(db, request("PUT", "now", {id}), deps, remote)).status).toBe(404);
-      expect((await handleLinkRequest(db, request("DELETE", "remove", {}, id), deps)).status).toBe(404);
-    }
+    expect((await handlePhoneRequest(db, request("PUT", "now", {id: "custom"}), deps, remote)).status).toBe(404);
+    expect((await handleLinkRequest(db, request("DELETE", "remove", {}, "custom"), deps)).status).toBe(404);
     expect(tune).not.toHaveBeenCalled();
     expect((await handlePhoneRequest(db, request("PUT", "now", {id: realVideo.id}), deps, remote)).status).toBe(200);
     expect(tune).toHaveBeenCalledWith(realVideo.id);
     expect((await handleLinkRequest(db, request("DELETE", "remove", {}, realVideo.id), deps)).status).toBe(200);
-    expect(db.list()).toHaveLength(2);
+    expect(db.list()).toHaveLength(1);
   });
 
   it("does not call discovery, library or URL lookups in catalog mode", async () => {

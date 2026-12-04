@@ -55,6 +55,7 @@ export type PhoneCatalog = {
 export type LinkHandlerDeps = {
   now: number;
   catalogOnly?: () => boolean;
+  catalogAvailable?: () => boolean;
   lookup?: (canonicalUrl: string) => Promise<OEmbedHit | null>;
   catalog?: PhoneCatalog;
 };
@@ -102,7 +103,9 @@ const restricted = () => json(403, { error: "Choose a show from the built-in cat
 
 function visibleEntries(repo: AllowlistRepository, deps: LinkHandlerDeps) {
   const entries = repo.list();
-  return deps.catalogOnly?.() ? filterPresetEntries(entries) : entries;
+  return deps.catalogOnly?.() && deps.catalogAvailable?.() !== false
+    ? filterPresetEntries(entries)
+    : deps.catalogOnly?.() ? [] : entries;
 }
 
 export function canonicalYoutubeUrl(kind: AllowlistKind, id: string): string {
@@ -135,7 +138,9 @@ export async function handleLinkRequest(
   }
 
   if (request.route === "presets") {
-    if (!deps.catalogOnly?.()) return json(404, { error: "Not found" });
+    if (!deps.catalogOnly?.() || deps.catalogAvailable?.() === false) {
+      return json(404, { error: "Not found" });
+    }
     if (request.method === "GET") {
       const cards = PRESET_PLAYLISTS.map(({ id, kind, title, thumbnailUrl, description }) =>
         ({ id, kind, title, thumbnailUrl, detail: description }));
@@ -209,8 +214,9 @@ async function handleRemote(
   if (request.method === "GET" && (request.route === "remote" || request.route === "now")) {
     const snapshot = actions.snapshot();
     const catalogOnly = deps.catalogOnly?.() ?? false;
+    const catalogAvailable = deps.catalogAvailable?.() !== false;
     const entries = (catalogOnly || request.route === "remote") ? visibleEntries(repo, deps) : [];
-    const currentId = catalogOnly && !entries.some((entry) => entry.id === snapshot.currentId)
+    const currentId = (catalogOnly && (!catalogAvailable || !entries.some((entry) => entry.id === snapshot.currentId)))
       ? null : snapshot.currentId;
     const mode = catalogOnly ? { catalogOnly: true } : {};
     if (request.route === "now") return json(200, { id: currentId, ...mode });

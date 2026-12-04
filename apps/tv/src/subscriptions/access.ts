@@ -31,6 +31,19 @@ export function hasRoutines(check: AccessCheck | null, now: TimeView): boolean {
   return [access.trialEndsAt, access.paidUntil].some((end) => end && Date.parse(end) > serverNow);
 }
 
+export function hasFreeTrial(check: AccessCheck | null, now: TimeView): boolean {
+  if (!check) return false;
+  const { clock, access } = check;
+  if (clock.bootCount !== now.bootCount || now.elapsedRealtimeMs < clock.elapsedRealtimeMs) {
+    return false;
+  }
+  const serverNow = Date.parse(access.serverTime) + Math.max(
+    now.elapsedRealtimeMs - clock.elapsedRealtimeMs,
+    now.wallClockMs - clock.wallClockMs,
+  );
+  return Boolean(access.trialEndsAt && Date.parse(access.trialEndsAt) > serverNow);
+}
+
 export function routineKey(accountId: string) {
   return "subscriptions.routines." + accountId;
 }

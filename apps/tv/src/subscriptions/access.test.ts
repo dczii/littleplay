@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemorySqlExecutor, SqliteKv } from "../data/sqliteKv";
-import { cyclePolicy, hasRoutines, routineKey, type AccessCheck } from "./access";
+import { cyclePolicy, hasFreeTrial, hasRoutines, routineKey, type AccessCheck } from "./access";
 
 const clock = { wallClockMs: Date.parse("2026-12-05T12:00:00"), elapsedRealtimeMs: 1000, bootCount: 1 };
 const check: AccessCheck = {
@@ -25,6 +25,14 @@ describe("subscription access for a watch cycle", () => {
       wallClockMs: clock.wallClockMs - 86400000,
     })).toBe(false);
     expect(hasRoutines(check, { ...clock, bootCount: 2 })).toBe(false);
+  });
+
+  it("only treats an unexpired trial as free-trial catalog access", () => {
+    expect(hasFreeTrial(check, clock)).toBe(true);
+    expect(hasFreeTrial({
+      ...check,
+      access: { ...check.access, trialEndsAt: "2026-12-04T00:00:00Z", paidUntil: "2026-12-20T00:00:00Z" },
+    }, clock)).toBe(false);
   });
 
   it("uses the local day only for an active account with a saved routine", () => {

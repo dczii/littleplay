@@ -24,7 +24,7 @@ import { createPhoneCatalog } from "../phone/youtubeCatalog";
 import { startPhoneLink } from "../phone/phoneLink";
 import { subscriptionsEnabled } from "../subscriptions/config";
 import { filterPresetEntries } from "../subscriptions/catalog";
-import { basicPolicyKey, cyclePolicy, enrollmentKey, readLocal, type AccessCheck } from "../subscriptions/access";
+import { basicPolicyKey, cyclePolicy, enrollmentKey, hasFreeTrial, readLocal, type AccessCheck } from "../subscriptions/access";
 import { loadCursor, saveCursor as saveAllowlistCursor } from "../player/cursorStore";
 
 export type WizardStep = "timerSetup" | null;
@@ -109,6 +109,13 @@ export function useAppSession(): SessionApi {
 
   const subscriptionAccess = useCallback((account: string | null, check: AccessCheck | null) => {
     accessRef.current = account ? { account, check } : null;
+  }, []);
+
+  const catalogAvailable = useCallback(() => {
+    if (!subscriptionsEnabled) return true;
+    const session = sessionRef.current;
+    if (!session || !session.kv.get(enrollmentKey)) return true;
+    return hasFreeTrial(accessRef.current?.check ?? null, deviceTime());
   }, []);
 
   const persistAll = useCallback(() => {
@@ -197,6 +204,7 @@ export function useAppSession(): SessionApi {
             {
               now: Date.now(), lookup: lookupOEmbed, catalog: createPhoneCatalog(),
               catalogOnly: () => subscriptionsEnabled && Boolean(session.kv.get(enrollmentKey)),
+              catalogAvailable,
             },
             {
               snapshot: () => {
@@ -312,7 +320,7 @@ export function useAppSession(): SessionApi {
     if (!session) return "Not ready";
     const enrolled = subscriptionsEnabled && Boolean(session.kv.get(enrollmentKey));
     const entries = session.allowlist.list();
-    if ((enrolled ? filterPresetEntries(entries) : entries).length === 0) {
+    if ((enrolled ? catalogAvailable() ? filterPresetEntries(entries) : [] : entries).length === 0) {
       return "AllowlistEmpty";
     }
     const now = deviceTime();

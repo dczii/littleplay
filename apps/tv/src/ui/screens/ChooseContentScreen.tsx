@@ -32,6 +32,7 @@ type Props = {
   onSaved: (entries: AllowlistEntry[]) => void;
   onBack?: () => void;
   catalogOnly?: boolean;
+  catalogAvailable?: boolean;
   mode?: "wizard" | "manage";
 };
 
@@ -167,13 +168,14 @@ export function ChooseContentScreen({
   onSaved,
   onBack,
   catalogOnly = false,
+  catalogAvailable = true,
   mode = "wizard",
 }: Props) {
   const { s, compact } = useLayout();
   const [selected, setSelected] = useState<Map<string, AllowlistEntry>>(
     () => {
       const entries = allowlist.list();
-      const initial = catalogOnly
+      const initial = catalogOnly && catalogAvailable
         ? filterPresetEntries(entries)
         : entries.filter((entry) => entry.source === "Catalog");
       return new Map(initial.map((entry) => [entry.id, entry]));
@@ -182,6 +184,7 @@ export function ChooseContentScreen({
   const initialIds = useRef(new Set(selected.keys()));
 
   function togglePreset(id: string) {
+    if (!catalogAvailable) return;
     const preset = PRESET_PLAYLISTS.find((p) => p.id === id);
     if (!preset) return;
 
@@ -214,7 +217,9 @@ export function ChooseContentScreen({
         section={managing ? "Parent settings" : "Content setup"}
         title={managing ? "Manage playlists" : "Choose playlists"}
         subtitle={
-          managing
+          !catalogAvailable
+            ? "Your free trial has ended. Choose a plan to keep watching."
+            : managing
             ? compact
               ? "Tap a show to add or remove it, then save your changes."
               : "Press OK to add or remove shows, then save your changes."
@@ -231,7 +236,7 @@ export function ChooseContentScreen({
         fadingEdgeLength={s(48)}
         showsVerticalScrollIndicator={false}
       >
-        {PRESET_PLAYLISTS.map((item, index) => (
+        {(catalogAvailable ? PRESET_PLAYLISTS : []).map((item, index) => (
           <PlaylistCard
             key={item.id}
             title={item.title}
@@ -251,7 +256,9 @@ export function ChooseContentScreen({
           ) : null}
           <View style={styles.selectionSummary}>
             <Text style={[styles.count, { fontSize: s(22) }]}>
-              {selected.size} of {PRESET_PLAYLISTS.length} shows selected
+              {catalogAvailable
+                ? `${selected.size} of ${PRESET_PLAYLISTS.length} shows selected`
+                : "Free-trial access ended"}
             </Text>
             {managing ? (
               <Text
@@ -268,7 +275,7 @@ export function ChooseContentScreen({
         </View>
         <TvButton
           label={managing ? "Save changes" : "Save playlists"}
-          disabled={saveDisabled}
+          disabled={saveDisabled || !catalogAvailable}
           onPress={() => {
             if (catalogOnly) {
               // Apply the parent's edits without replacing hidden or concurrently added phone entries.
