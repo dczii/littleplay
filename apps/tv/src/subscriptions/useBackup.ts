@@ -1,52 +1,89 @@
-import { backupWrite } from "./backup";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { TimerPolicy } from "@littleplay/core";
-import { subscriptionBackend, type Backup } from "./backend";
+import { AppState } from "react-native";
+import type { SqliteKv } from "../data/sqliteKv";
+import { readLocal } from "./access";
+import {
+  settingsKey, syncBackup, type BackupBase, type BackupChoice, type BackupConflicts,
+  type BackupSettings, type BackupShow, type BackupTimes,
+} from "./backup";
+import { readBackup, writeBackup } from "./backend";
 
-export function useBackup(account: string | null, policy?: TimerPolicy) {
-  const [saved, setSaved] = useState<Backup | null>(null);
+/** Local access to the synced settings. Everything else stays on the device. */
+export type BackupAccess = {
+  /** Rendered settings, used to notice a change. */
+  backupSettings: BackupSettings | null;
+  /** Live settings, read at the moment of syncing. */
+  readSettings: () => BackupSettings | null;
+  applyTimes: (times: BackupTimes) => string | null;
+  applyShows: (shows: BackupShow[]) => void;
+};
+
+const baseKey = (account: string) => "backup.base." + account;
+
+export function useBackup(account: string | null, kv: SqliteKv | null, access: BackupAccess, refresh: boolean) {
+  const [conflicts, setConflicts] = useState<BackupConflicts>({});
   const [status, setStatus] = useState("");
-  const previous = useRef<string | null>(null);
   const queue = useRef(Promise.resolve());
   const version = useRef(0);
-  const watch = policy?.watchDurationMs;
-  const rest = policy?.restDurationMs;
-  const sync = useCallback((previousAccount: string | null) => {
-    if (!account || !watch || !rest) return Promise.resolve();
-    const { row, ignoreDuplicates } = backupWrite(previousAccount, account, watch, rest);
+  const { backupSettings: local, readSettings, applyTimes, applyShows } = access;
+  const localKey = local && settingsKey(local);
+
+  const sync = useCallback((choice?: BackupChoice) => {
+    if (!account || !kv) return Promise.resolve();
     const id = ++version.current;
+    const active = () => id === version.current;
     setStatus("Saving…");
     queue.current = queue.current.then(async () => {
-      if (id !== version.current) return;
-      const table = subscriptionBackend().from("timer_backups");
-      const { error } = await table.upsert(row, { ignoreDuplicates });
-      if (error) throw error;
-      const result = await table.select("*").eq("user_id", account).single();
-      if (result.error) throw result.error;
-      if (id !== version.current) return;
-      const remote = result.data;
-      setSaved(remote);
-      setStatus(remote.watch_minutes === row.watch_minutes && remote.rest_minutes === row.rest_minutes
-        ? "Saved" : "Choose which times to keep");
+      if (!active()) return;
+      const found = await syncBackup({
+        read: () => readBackup(account),
+        write: (settings, revision) => writeBackup(account, settings, revision),
+        local: readSettings,
+        base: () => readLocal<BackupBase>(kv, baseKey(account)) ?? {},
+        saveBase: (base) => kv.set(baseKey(account), JSON.stringify(base)),
+        applyTimes,
+        applyShows,
+        active,
+      }, choice);
+      if (!active()) return;
+      if (!found) return setStatus("");
+      setConflicts(found);
+      setStatus(found.times || found.shows ? "Choose what to keep" : "Saved");
     }).catch(() => {
-      if (id === version.current) setStatus("Saved locally only");
+      if (active()) setStatus("Saved on this device only");
     });
     return queue.current;
-  }, [account, watch, rest]);
+  }, [account, kv, readSettings, applyTimes, applyShows]);
 
   useEffect(() => {
-    if (!account || !watch || !rest) {
-      ++version.current;
-      previous.current = null;
-      setSaved(null);
-      setStatus("");
-      return;
-    }
-    // Insert on first connection without overwriting another device's settings.
-    const previousAccount = previous.current;
-    previous.current = account;
-    void sync(previousAccount);
-  }, [account, watch, rest, sync]);
+    setConflicts({});
+    if (!account) setStatus("");
+    return () => { ++version.current; };
+  }, [account]);
 
-  return { saved: saved?.user_id === account ? saved : null, status, save: () => sync(account) };
+  // Runs on sign-in and after each local change.
+  useEffect(() => {
+    if (localKey) void sync();
+  }, [localKey, sync]);
+
+  useEffect(() => {
+    if (refresh) void sync();
+  }, [refresh, sync]);
+
+  // Coming back to the app also retries a save that failed offline.
+  useEffect(() => {
+    if (!account) return;
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "active" && readSettings()) void sync();
+    });
+    return () => listener.remove();
+  }, [account, readSettings, sync]);
+
+  /** Signing in again must ask before replacing anything, so drop the last agreement. */
+  const forget = useCallback(() => {
+    ++version.current;
+    if (account) kv?.delete(baseKey(account));
+  }, [account, kv]);
+
+  return { conflicts, status, local, sync, forget };
 }

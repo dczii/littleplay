@@ -3,6 +3,7 @@ import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import type { TimerPolicy } from "@littleplay/core";
 import type { useBackup } from "../../subscriptions/useBackup";
+import type { BackupSection, BackupSettings } from "../../subscriptions/backup";
 import type { Access, TvPair } from "../../subscriptions/backend";
 import { verifyPurchase } from "../../subscriptions/backend";
 import { listPlans, purchasePlan, type StorePlan } from "../../subscriptions/native";
@@ -74,9 +75,9 @@ export function ParentSignInScreen({ backup, pair, signIn, startupError, onBack,
   const { run, busy, status, setStatus } = useAction();
   return (
     <Frame title={recovery ? "Recover parent PIN" : "Parent sign-in"}
-      subtitle={backup ? "Save watch and break times with Google" : "Use your Google account to access your trial and purchases."}
+      subtitle={backup ? "Save your times and shows with Google" : "Use your Google account to access your trial and purchases."}
       status={status || startupError || undefined} onBack={onBack}>
-      {backup ? <Detail>Sign-in is optional. LittlePlay backs up timer changes automatically. Your shows and PIN stay on this device.</Detail> : null}
+      {backup ? <Detail>Sign-in is optional. LittlePlay backs up your watch and break times and your chosen shows. Everything else stays on this device.</Detail> : null}
       {enrollmentNotice ? <Detail>Enrollment uses the built-in show list. Your saved custom shows stay on this device.</Detail> : null}
       {pair ? (
         <View style={{ gap: s(12) }}>
@@ -247,33 +248,42 @@ const styles = StyleSheet.create({
   plan: { gap: 4 },
 });
 
-export function BackupScreen({ email, backup, policy, onBack, onRestore, onSignOut }: {
+export function BackupScreen({ email, backup, onBack, onSignOut }: {
   email?: string;
   backup: ReturnType<typeof useBackup>;
-  policy: TimerPolicy;
   onBack: () => void;
-  onRestore: (watch: number, rest: number) => string | null;
   onSignOut: (remove: boolean) => Promise<void>;
 }) {
   const { run, busy, status } = useAction();
   const [confirm, setConfirm] = useState(false);
-  const { saved } = backup;
-  const watch = policy.watchDurationMs / 60000;
-  const rest = policy.restDurationMs / 60000;
+  const { conflicts, local } = backup;
   const pending = busy || backup.status === "Saving…";
+  const times = (value: BackupSettings["times"]) => `Watch ${value.watch} min · Break ${value.rest} min`;
+  const shows = (value: BackupSettings["shows"]) => `${value.length} ${value.length === 1 ? "show" : "shows"}`;
+  const choose = (section: BackupSection, keep: "device" | "account") =>
+    void run(() => backup.sync({ section, keep }));
   return (
-    <Frame title="Timer backup" subtitle={email} onBack={onBack} status={status || backup.status}>
-      <Detail>This device · Watch {watch} min · Break {rest} min</Detail>
-      {saved ? <Detail>Account · Watch {saved.watch_minutes} min · Break {saved.rest_minutes} min</Detail> : null}
-      {saved && (watch !== saved.watch_minutes || rest !== saved.rest_minutes) ? (
-        <TvButton label="Use account times on this device" disabled={pending}
-          onPress={() => void run(async () => {
-            const error = onRestore(saved.watch_minutes, saved.rest_minutes);
-            if (error) throw new Error(error);
-            onBack();
-          })} />
+    <Frame title="Settings backup" subtitle={email} onBack={onBack} status={status || backup.status}>
+      {local ? <Detail>This device · {times(local.times)} · {shows(local.shows)}</Detail> : null}
+      {conflicts.times ? (
+        <>
+          <Detail>Your account has different times · {times(conflicts.times)}</Detail>
+          <TvButton label="Use account times" disabled={pending} onPress={() => choose("times", "account")} />
+          <TvButton label="Keep this device's times" variant="secondary" disabled={pending}
+            onPress={() => choose("times", "device")} />
+        </>
       ) : null}
-      <TvButton label="Save device times to account" disabled={pending} onPress={() => void run(backup.save)} />
+      {conflicts.shows ? (
+        <>
+          <Detail>Your account has a different show list · {shows(conflicts.shows)}</Detail>
+          <TvButton label="Use account shows" disabled={pending} onPress={() => choose("shows", "account")} />
+          <TvButton label="Keep this device's shows" variant="secondary" disabled={pending}
+            onPress={() => choose("shows", "device")} />
+        </>
+      ) : null}
+      {!conflicts.times && !conflicts.shows ? (
+        <TvButton label="Sync now" disabled={pending} onPress={() => void run(() => backup.sync())} />
+      ) : null}
       <TvButton label="Sign out and keep device settings" variant="secondary" disabled={busy}
         onPress={() => void run(() => onSignOut(false))} />
       {confirm ? <Detail>This permanently deletes your LittlePlay account and backup. Your Google account stays intact.</Detail> : null}

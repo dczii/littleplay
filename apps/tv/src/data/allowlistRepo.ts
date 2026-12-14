@@ -60,9 +60,14 @@ export class AllowlistRepository {
   }
 
   replaceAll(entries: readonly AllowlistEntry[]): void {
-    this.db.run("DELETE FROM allowlist_entries");
-    for (const e of entries) {
-      this.upsert(e);
+    this.db.exec("BEGIN");
+    try {
+      this.db.run("DELETE FROM allowlist_entries");
+      for (const e of entries) this.upsert(e);
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
     }
   }
 

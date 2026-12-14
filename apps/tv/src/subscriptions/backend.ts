@@ -1,6 +1,7 @@
 import "react-native-url-polyfill/auto";
 import { createClient, FunctionsHttpError, processLock } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
+import { parseShows, type RemoteBackup } from "./backup";
 import { subscriptionConfig } from "./config";
 
 export type Access = {
@@ -21,7 +22,14 @@ export type TvPair = {
 
 type TvPoll = { pending: true; interval?: number } | { idToken: string };
 
-export type Backup = { user_id: string; watch_minutes: number; rest_minutes: number };
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+type Backup = {
+  user_id: string;
+  watch_minutes: number;
+  rest_minutes: number;
+  shows: Json | null;
+  revision: number;
+};
 type Database = {
   public: {
     Tables: {
@@ -82,6 +90,33 @@ export async function readAccess(startTrial = false): Promise<Access> {
   const { data, error } = await subscriptionBackend().rpc(startTrial ? "start_trial" : "get_access");
   if (error) throw error;
   return data as Access;
+}
+
+export async function readBackup(account: string): Promise<RemoteBackup | null> {
+  const { data, error } = await subscriptionBackend().from("timer_backups")
+    .select("*").eq("user_id", account).maybeSingle();
+  if (error) throw error;
+  return data && {
+    times: { watch: data.watch_minutes, rest: data.rest_minutes },
+    shows: parseShows(data.shows),
+    revision: data.revision,
+  };
+}
+
+export async function writeBackup(account: string, settings: RemoteBackup, revision: number | null) {
+  const row: Backup = {
+    user_id: account,
+    watch_minutes: settings.times.watch,
+    rest_minutes: settings.times.rest,
+    shows: settings.shows,
+    revision: settings.revision,
+  };
+  const table = subscriptionBackend().from("timer_backups");
+  const { data, error } = revision === null
+    ? await table.upsert(row, { ignoreDuplicates: true }).select("revision")
+    : await table.update(row).eq("user_id", account).eq("revision", revision).select("revision");
+  if (error) throw error;
+  return data.length > 0;
 }
 
 export function verifyPurchase(purchaseToken: string) {

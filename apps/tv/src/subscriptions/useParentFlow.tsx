@@ -24,8 +24,7 @@ export function useParentFlow(session: SessionApi) {
   const ticket = useRef(0);
   const owner = subscriptionsEnabled ? kv?.get(enrollmentKey) : null;
   const account = subscription.accountId;
-  const backup = useBackup(subscriptionsEnabled ? null : account,
-    snapshot?.phase === "Setup" ? undefined : snapshot?.policy);
+  const backup = useBackup(subscriptionsEnabled ? null : account, kv, session, session.showSettings);
   const parentId = account ?? (owner === "deleted" ? null : owner);
   const fresh = snapshot?.phase === "Setup";
   const catalogOnly = Boolean(owner);
@@ -118,11 +117,14 @@ export function useParentFlow(session: SessionApi) {
   }
 
   let panel = null;
-  if (kv && !subscriptionsEnabled && screenRoute === "account" && snapshot) {
+  if (kv && !subscriptionsEnabled && screenRoute === "account") {
     panel = account ? (
-      <BackupScreen email={subscription.email} backup={backup} policy={snapshot.policy}
-        onBack={back} onRestore={session.changePolicy}
-        onSignOut={async (remove) => { await subscription.signOut(remove); back(); }} />
+      <BackupScreen email={subscription.email} backup={backup} onBack={back}
+        onSignOut={async (remove) => {
+          await subscription.signOut(remove);
+          backup.forget();
+          back();
+        }} />
     ) : (
       <ParentSignInScreen backup pair={subscription.pair} onBack={back}
         startupError={subscription.startupError}
@@ -224,7 +226,7 @@ export function useParentFlow(session: SessionApi) {
     canBack: Boolean(route), back, openSettings,
     openAccount: subscriptionsEnabled || (subscriptionConfig.url && subscriptionConfig.key)
       ? openAccount : undefined,
-    backupLabel: account ? "Timer backup · " + backup.status : "Save settings with Google",
+    backupLabel: account ? "Settings backup · " + backup.status : "Save settings with Google",
     openRoutines: premium ? () => setRoute("routines") : undefined,
   };
 }

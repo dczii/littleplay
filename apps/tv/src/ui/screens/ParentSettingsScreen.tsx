@@ -70,12 +70,9 @@ function TvParentSettings({
   phoneLinkOffline,
 }: Props) {
   const { s, compact } = useLayout();
-  const [watchMin, setWatchMin] = useState(
-    Math.round(snapshot.policy.watchDurationMs / 60_000),
-  );
-  const [restMin, setRestMin] = useState(
-    Math.round(snapshot.policy.restDurationMs / 60_000),
-  );
+  // Read live values: the phone page and account sync can change them while this is open.
+  const watchMin = Math.round(snapshot.policy.watchDurationMs / 60_000);
+  const restMin = Math.round(snapshot.policy.restDurationMs / 60_000);
   const [editingPolicy, setEditingPolicy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -135,7 +132,6 @@ function TvParentSettings({
                   step={1}
                   focusedCard
                   onChange={(v) => {
-                    setWatchMin(v);
                     setError(onChangePolicy(v, restMin));
                   }}
                 />
@@ -147,7 +143,6 @@ function TvParentSettings({
                   max={180}
                   step={1}
                   onChange={(v) => {
-                    setRestMin(v);
                     setError(onChangePolicy(watchMin, v));
                   }}
                 />

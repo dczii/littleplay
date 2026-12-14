@@ -49,7 +49,7 @@ Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROL
 
 [Google device authorization](https://developers.google.com/identity/protocols/oauth2/limited-input-device) · [Supabase Google sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [Google Play billing backend](https://developer.android.com/google/play/billing/backend) · [Authenticated Pub/Sub push](https://cloud.google.com/pubsub/docs/authenticate-push-subscriptions)
 
-## Optional timer backup in basic builds
+## Optional settings backup in basic builds
 
 Keep SUBSCRIPTIONS_ENABLED=false. Configure Google Auth as above. Deploy tv-auth
 and delete-account with their existing config and the two Google TV secrets.
@@ -63,5 +63,13 @@ over that installation without reconciling the shared objects first.
 
 Open Parent Settings and scan the local QR code. Start Google sign-in on the
 phone and verify the matching TV code. Initial login preserves existing account
-times. Choose which values to use on the TV. Subsequent changes update the
-backup. Retry a failed save with Save device times to account.
+settings. If the account and device differ, choose which times and which show
+list to keep. After that, a change on either side reaches the other, and
+conflicting edits ask again. Failed saves retry when the app or settings reopen.
+
+Synced: watch and break times, and the selected show list. Device-only: PIN,
+YouTube tokens, phone-link token, countdown state, playback position, volume.
+
+On a standalone dashboard install, also run
+`migrations/20261214000000_settings_backup.sql`. It only adds columns and can be
+run more than once.

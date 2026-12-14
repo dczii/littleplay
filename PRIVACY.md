@@ -8,10 +8,11 @@ when a parent uses the app.
 
 ## Information the app handles
 
-LittlePlay's standard setup works without a LittlePlay account. Optional Google sign-in saves watch and break durations to Supabase under
-the parent's account ID. The PIN, selected shows and playback positions stay
-on the device. Signing out stops backups and keeps local settings. Deleting
-the LittlePlay account under Parent Settings → Timer backup removes the
+LittlePlay's standard setup works without a LittlePlay account. Optional Google sign-in saves watch and break durations and the parent's
+selected YouTube videos and playlists (their IDs, titles and thumbnail links)
+to Supabase under the parent's account ID. The PIN, YouTube sign-in and
+playback positions stay on the device. Signing out stops backups and keeps local settings. Deleting
+the LittlePlay account under Parent Settings → Settings backup removes the
 hosted backup. The Wi-Fi remote can display a temporary Google pairing
 code while Parent Settings is open on TV.
 
@@ -37,8 +38,8 @@ not used for personalization.
 
 LittlePlay also offers an optional phone-link page over the local Wi-Fi
 network. Links entered there are sent directly from the browser to the
-device running LittlePlay and stored on that device. The developer does not
-receive them.
+device running LittlePlay and stored on that device. They are included in the
+settings backup only if a parent has signed in with Google.
 
 ## Collection, sharing, and sale
 

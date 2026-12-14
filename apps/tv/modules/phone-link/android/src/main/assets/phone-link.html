@@ -694,14 +694,14 @@
           document.getElementById("google-code").textContent = state.userCode || "";
           signInButton.hidden = Boolean(state.signedIn || state.userCode || state.pending);
           accountStatus.textContent = state.signedIn
-            ? "TV signed in. Manage your timer backup in Parent Settings on the TV."
+            ? "TV signed in. Manage your settings backup in Parent Settings on the TV."
             : state.userCode
             ? "Check that this code matches your TV. Enter it on Google, then return here."
             : state.pending
             ? "Getting a code from Google…"
             : state.failed
             ? "Sign-in failed or the code expired. Please try again."
-            : "Optional · Sign in on this TV to back up watch and break times.";
+            : "Optional · Sign in on this TV to back up your times and shows.";
         } catch {
           pairing.hidden = true;
           accountStatus.textContent = "Cannot reach the TV. Keep Parent Settings open and check Wi-Fi.";

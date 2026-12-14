@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 import {
   addPhoneLinkRequestListener,
@@ -24,6 +24,8 @@ import { createPhoneCatalog } from "../phone/youtubeCatalog";
 import { startPhoneLink } from "../phone/phoneLink";
 import { subscriptionsEnabled } from "../subscriptions/config";
 import { filterPresetEntries } from "../subscriptions/catalog";
+import { restoreShows, toBackupShows } from "../subscriptions/backup";
+import type { BackupAccess } from "../subscriptions/useBackup";
 import { basicPolicyKey, cyclePolicy, enrollmentKey, hasFreeTrial, readLocal, type AccessCheck } from "../subscriptions/access";
 import { loadCursor, saveCursor as saveAllowlistCursor } from "../player/cursorStore";
 
@@ -55,7 +57,7 @@ export function createSession(): AppSession {
 
 export type ContentRoute = "choose" | null;
 
-export type SessionApi = {
+export type SessionApi = BackupAccess & {
   snapshot: TimerSnapshot | null;
   bootError: string | null;
   wizardStep: WizardStep;
@@ -378,6 +380,33 @@ export function useAppSession(): SessionApi {
   );
   changePolicyRef.current = changePolicy;
 
+  const configured = snapshot != null && snapshot.phase !== "Setup";
+  const watch = Math.round((snapshot?.policy.watchDurationMs ?? 0) / 60_000);
+  const rest = Math.round((snapshot?.policy.restDurationMs ?? 0) / 60_000);
+  const backupSettings = useMemo(() => configured
+    ? { times: { watch, rest }, shows: toBackupShows(allowlistEntries) } : null,
+  [configured, watch, rest, allowlistEntries]);
+  const readSettings = useCallback<BackupAccess["readSettings"]>(() => {
+    const session = sessionRef.current;
+    const snap = session?.engine.snapshot(deviceTime());
+    if (!session || !snap || snap.phase === "Setup") return null;
+    return {
+      times: {
+        watch: Math.round(snap.policy.watchDurationMs / 60_000),
+        rest: Math.round(snap.policy.restDurationMs / 60_000),
+      },
+      shows: toBackupShows(session.allowlist.list()),
+    };
+  }, []);
+  const applyTimes = useCallback<BackupAccess["applyTimes"]>(
+    ({ watch, rest }) => changePolicy(watch, rest), [changePolicy]);
+  const applyShows = useCallback<BackupAccess["applyShows"]>((shows) => {
+    const session = sessionRef.current;
+    if (!session) return;
+    session.allowlist.replaceAll(restoreShows(shows, session.allowlist.list(), Date.now()));
+    setAllowlistEntries(session.allowlist.list());
+  }, []);
+
   const bindPhonePlayback = useCallback((playback: PhonePlayback) => {
     phonePlaybackRef.current = playback;
   }, []);
@@ -412,6 +441,10 @@ export function useAppSession(): SessionApi {
     completeSetup,
     confirmWatching,
     changePolicy,
+    backupSettings,
+    readSettings,
+    applyTimes,
+    applyShows,
     resetCycle,
     openSettings: () => {
       setShowSettings(true);
