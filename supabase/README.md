@@ -49,6 +49,19 @@ Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROL
 
 [Google device authorization](https://developers.google.com/identity/protocols/oauth2/limited-input-device) · [Supabase Google sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [Google Play billing backend](https://developer.android.com/google/play/billing/backend) · [Authenticated Pub/Sub push](https://cloud.google.com/pubsub/docs/authenticate-push-subscriptions)
 
+## Update prompt
+
+Phones and tablets ask Google Play for updates, so they need no setup. Google
+does not support in-app updates on Android TV, so TVs compare their version code
+with `public.app_release`. After a release is fully live on Play, run:
+
+```sql
+update public.app_release set version_code = 27 where only_row;
+```
+
+Use the new version code. Raising it earlier prompts TVs to install a version
+Play does not offer them yet.
+
 ## Optional settings backup in basic builds
 
 Keep SUBSCRIPTIONS_ENABLED=false. Configure Google Auth as above. Deploy tv-auth

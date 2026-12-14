@@ -3,6 +3,7 @@
   "android": {
     "modules": [
       "expo.modules.androididentity.AndroidIdentityModule",
+      "expo.modules.androididentity.AppUpdateModule",
       "expo.modules.androididentity.LittlePlaySubscriptionsModule"
     ]
   }

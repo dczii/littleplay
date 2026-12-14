@@ -33,6 +33,7 @@ type Backup = {
 type Database = {
   public: {
     Tables: {
+      app_release: { Row: { version_code: number }; Insert: never; Update: never; Relationships: [] };
       timer_backups: { Row: Backup; Insert: Backup; Update: Partial<Backup>; Relationships: [] };
     };
     Views: Record<never, never>;
@@ -90,6 +91,13 @@ export async function readAccess(startTrial = false): Promise<Access> {
   const { data, error } = await subscriptionBackend().rpc(startTrial ? "start_trial" : "get_access");
   if (error) throw error;
   return data as Access;
+}
+
+/** Newest version code live on Google Play. Readable without an account. */
+export async function readLatestVersionCode(): Promise<number | null> {
+  const { data, error } = await subscriptionBackend().from("app_release").select("version_code").maybeSingle();
+  if (error) throw error;
+  return data?.version_code ?? null;
 }
 
 export async function readBackup(account: string): Promise<RemoteBackup | null> {

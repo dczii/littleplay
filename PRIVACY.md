@@ -41,6 +41,9 @@ network. Links entered there are sent directly from the browser to the
 device running LittlePlay and stored on that device. They are included in the
 settings backup only if a parent has signed in with Google.
 
+LittlePlay checks for a newer version with Google Play, or on TV with
+LittlePlay's Supabase service. This check sends no account or settings.
+
 ## Collection, sharing, and sale
 
 When a parent enrolls, Supabase stores the Google account identifier and

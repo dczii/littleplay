@@ -19,6 +19,8 @@ import { duration, EASE_OUT } from "./theme/motion";
 import { ScreenShell } from "./ui/components/ScreenChrome";
 import { subscriptionsEnabled } from "./subscriptions/config";
 import { filterPresetEntries } from "./subscriptions/catalog";
+import { useAppUpdate } from "./update/useAppUpdate";
+import { UpdateScreen } from "./ui/screens/UpdateScreen";
 import { useParentFlow } from "./subscriptions/useParentFlow";
 import { ScreenFade } from "./ui/motion/ScreenFade";
 import { LaunchSplash } from "./ui/screens/LaunchSplash";
@@ -47,6 +49,10 @@ export default function RootApp() {
   const { currentChannelId, tuneChannel } = playback;
   const { back, canBack } = parent;
   const phase = session.snapshot?.phase;
+  // Only between shows and outside settings, so it never interrupts a child or a parent.
+  const { dismiss: dismissUpdate, ...update } = useAppUpdate();
+  const showUpdate = update.available && (phase === "Setup" || phase === "AwaitingConfirmation") &&
+    !parent.panel && !contentRoute && !showSettings;
 
   useEffect(() => {
     bindPhonePlayback({ currentId: currentChannelId, tune: tuneChannel });
@@ -55,6 +61,10 @@ export default function RootApp() {
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (showingLaunch) return false;
+      if (showUpdate) {
+        dismissUpdate();
+        return true;
+      }
       if (canBack) {
         back();
         return true;
@@ -74,7 +84,7 @@ export default function RootApp() {
       return phase === "Resting" || phase === "AwaitingConfirmation";
     });
     return () => sub.remove();
-  }, [showingLaunch, canBack, back, contentRoute, closeContent, showSettings, closeSettings, phase]);
+  }, [showingLaunch, showUpdate, dismissUpdate, canBack, back, contentRoute, closeContent, showSettings, closeSettings, phase]);
 
   if (session.bootError) {
     return (
@@ -135,7 +145,10 @@ export default function RootApp() {
     </ScreenShell>
   );
 
-  if (parent.panel && session.snapshot.phase !== "Playing") {
+  if (showUpdate) {
+    screenKey = "update";
+    screen = <UpdateScreen onUpdate={update.start} onLater={dismissUpdate} />;
+  } else if (parent.panel && session.snapshot.phase !== "Playing") {
     screenKey = parent.panelKey ?? "parent";
     screen = parent.panel;
   } else if (choose && (!parent.catalogOnly || session.snapshot.phase !== "Playing")) {
