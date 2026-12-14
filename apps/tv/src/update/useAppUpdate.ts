@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AppState, Linking, Platform } from "react-native";
 import Constants from "expo-constants";
 import { requireOptionalNativeModule } from "expo-modules-core";
@@ -6,7 +6,6 @@ import { readLatestVersionCode } from "../subscriptions/backend";
 import { checkUpdate, type UpdateSource } from "./checkUpdate";
 
 const LISTING = "https://play.google.com/store/apps/details?id=com.littleplay.tv";
-const REMIND_AFTER_MS = 24 * 60 * 60_000;
 
 type NativeUpdate = {
   isUpdateAvailable(): Promise<boolean>;
@@ -27,13 +26,10 @@ async function openListing() {
 /** Offers a newer Play release at launch and each time the app comes back. */
 export function useAppUpdate() {
   const [source, setSource] = useState<UpdateSource | null>(null);
-  const dismissedAt = useRef<number | null>(null);
 
   useEffect(() => {
     let mounted = true;
     const check = async () => {
-      const since = dismissedAt.current === null ? Infinity : Math.abs(Date.now() - dismissedAt.current);
-      if (since < REMIND_AFTER_MS) return;
       const found = await checkUpdate({
         isTv: Platform.isTV,
         installed: Constants.expoConfig?.android?.versionCode ?? null,
@@ -55,10 +51,8 @@ export function useAppUpdate() {
     };
   }, []);
 
-  const dismiss = useCallback(() => {
-    dismissedAt.current = Date.now();
-    setSource(null);
-  }, []);
+  // Hides it for now; the next check offers it again until the app is current.
+  const dismiss = useCallback(() => setSource(null), []);
 
   const start = useCallback(async () => {
     if (source === "play" && native) await native.startUpdate();
