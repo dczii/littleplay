@@ -47,6 +47,7 @@ type Props = PressableProps & {
   label: string;
   variant?: "primary" | "secondary" | "destructive";
   stretch?: boolean;
+  size?: "regular" | "large";
 };
 
 export function TvButton({
@@ -54,6 +55,7 @@ export function TvButton({
   variant = "primary",
   disabled,
   stretch,
+  size = "regular",
   onPressIn,
   onPressOut,
   ...rest
@@ -61,6 +63,7 @@ export function TvButton({
   const { s } = useLayout();
   const { animatedStyle, onPressIn: scaleIn, onPressOut: scaleOut } =
     usePressScale();
+  const large = size === "large";
   const labelColor =
     variant === "destructive"
       ? colors.dangerText
@@ -83,12 +86,13 @@ export function TvButton({
       style={({ focused, pressed }) => [
         styles.base,
         {
-          minHeight: s(76),
-          minWidth: s(280),
+          minHeight: s(large ? 104 : 76),
+          minWidth: s(large ? 460 : 280),
           paddingVertical: s(18),
           paddingHorizontal: s(28),
           borderRadius: s(18),
         },
+        large && styles.large,
         stretch && styles.stretch,
         variant === "primary" && styles.primary,
         variant === "secondary" && styles.secondary,
@@ -100,11 +104,11 @@ export function TvButton({
       accessibilityLabel={label}
     >
       {({ focused }) => (
-        <Animated.View style={[styles.row, { gap: s(16) }, animatedStyle]}>
+        <Animated.View style={[styles.row, large && styles.rowCentered, { gap: s(16) }, animatedStyle]}>
           <Text
             style={[
               styles.label,
-              { color: labelColor, fontSize: s(26), flexShrink: 1 },
+              { color: labelColor, fontSize: s(large ? 36 : 26), flexShrink: 1 },
             ]}
             numberOfLines={1}
           >
@@ -112,7 +116,7 @@ export function TvButton({
           </Text>
           {focused && !disabled ? (
             <Text
-              style={[styles.pressOk, { color: labelColor, fontSize: s(18) }]}
+              style={[styles.pressOk, { color: labelColor, fontSize: s(large ? 24 : 18) }]}
             >
               Press OK
             </Text>
@@ -130,12 +134,14 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
     justifyContent: "center",
   },
+  large: { alignSelf: "stretch" },
   stretch: { alignSelf: "stretch", minWidth: 0 },
   row: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
+  rowCentered: { justifyContent: "center" },
   primary: { backgroundColor: colors.coral },
   secondary: {
     backgroundColor: colors.panel2,

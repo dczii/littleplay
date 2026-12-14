@@ -7,7 +7,8 @@ const {
 
 /**
  * Leanback extras config-tv does not own: touchscreen not required,
- * allowBackup=false, landscape, FLAG_KEEP_SCREEN_ON (RN-D4, RN-D11).
+ * allowBackup=false, landscape, FLAG_KEEP_SCREEN_ON (RN-D4, RN-D11), and
+ * fullscreen with the system bars hidden.
  *
  * Phones, tablets, and TVs share this manifest. Leanback stays optional,
  * the phone launcher stays present, and screen-size filters cannot drop
@@ -61,6 +62,28 @@ function keepAllScreenSizes(manifestXml) {
   node.$["android:xlargeScreens"] = "true";
   node.$["android:anyDensity"] = "true";
 }
+
+// Android shows the bars again after dialogs and app switches, so hide them
+// each time the window regains focus. A swipe from the edge still reveals them.
+const FULLSCREEN = `
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    if (!hasFocus) return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      window.attributes = window.attributes.apply {
+        layoutInDisplayCutoutMode =
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+          else android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+      }
+    }
+    androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+      systemBarsBehavior =
+        androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+    }
+  }
+`;
 
 function withLittlePlay(config) {
   config = withGradleProperties(config, (mod) => {
@@ -121,6 +144,10 @@ function withLittlePlay(config) {
           (match) => `${match}\n    ${flag}`,
         );
       }
+    }
+    if (!src.includes("onWindowFocusChanged")) {
+      const end = src.lastIndexOf("}");
+      src = src.slice(0, end) + FULLSCREEN + src.slice(end);
     }
     mod.modResults.contents = src;
     return mod;

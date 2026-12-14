@@ -20,7 +20,7 @@ import { ScreenShell } from "./ui/components/ScreenChrome";
 import { subscriptionsEnabled } from "./subscriptions/config";
 import { filterPresetEntries } from "./subscriptions/catalog";
 import { useAppUpdate } from "./update/useAppUpdate";
-import { UpdateScreen } from "./ui/screens/UpdateScreen";
+import { UpdateBanner } from "./ui/components/UpdateBanner";
 import { useParentFlow } from "./subscriptions/useParentFlow";
 import { ScreenFade } from "./ui/motion/ScreenFade";
 import { LaunchSplash } from "./ui/screens/LaunchSplash";
@@ -145,10 +145,7 @@ export default function RootApp() {
     </ScreenShell>
   );
 
-  if (showUpdate) {
-    screenKey = "update";
-    screen = <UpdateScreen onUpdate={update.start} onLater={dismissUpdate} />;
-  } else if (parent.panel && session.snapshot.phase !== "Playing") {
+  if (parent.panel && session.snapshot.phase !== "Playing") {
     screenKey = parent.panelKey ?? "parent";
     screen = parent.panel;
   } else if (choose && (!parent.catalogOnly || session.snapshot.phase !== "Playing")) {
@@ -237,12 +234,16 @@ export default function RootApp() {
   return (
     <>
       <StatusBar hidden />
-      <ScreenFade screenKey={screenKey}>{screen}</ScreenFade>
+      <View style={styles.root} importantForAccessibility={showUpdate ? "no-hide-descendants" : "auto"}>
+        <ScreenFade screenKey={screenKey}>{screen}</ScreenFade>
+      </View>
+      {showUpdate ? <UpdateBanner onUpdate={update.start} onLater={dismissUpdate} /> : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   playingStage: { flex: 1 },
   settingsCover: {
     position: "absolute",

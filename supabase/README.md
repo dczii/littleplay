@@ -56,7 +56,7 @@ does not support in-app updates on Android TV, so TVs compare their version code
 with `public.app_release`. After a release is fully live on Play, run:
 
 ```sql
-update public.app_release set version_code = 27 where only_row;
+update public.app_release set version_code = 28 where only_row;
 ```
 
 Use the new version code. Raising it earlier prompts TVs to install a version
