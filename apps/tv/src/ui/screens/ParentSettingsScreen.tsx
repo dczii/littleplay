@@ -27,6 +27,7 @@ type Props = {
   onChangePolicy: (watchMin: number, restMin: number) => string | null;
   onResetCycle: () => string | null;
   onManageContent: () => void;
+  accountLabel: string;
   onAccount?: () => void;
   onRoutines?: () => void;
   catalogOnly?: boolean;
@@ -60,6 +61,7 @@ function TvParentSettings({
   onChangePolicy,
   onResetCycle,
   onManageContent,
+  accountLabel,
   onAccount,
   onRoutines,
   catalogOnly,
@@ -332,7 +334,7 @@ function TvParentSettings({
             onPress={() => setError(onResetCycle())}
           />
           {onRoutines ? <TvButton label="Weekly routines" variant="secondary" stretch onPress={onRoutines} /> : null}
-          {onAccount ? <TvButton label="Account & plan" variant="secondary" stretch onPress={onAccount} /> : null}
+          {onAccount ? <TvButton label={accountLabel} variant="secondary" stretch onPress={onAccount} /> : null}
           <TvButton label="Done" variant="secondary" stretch onPress={onClose} />
           {error ? (
             <Text style={[styles.error, { fontSize: s(16) }]}>{error}</Text>
@@ -488,6 +490,7 @@ function TouchParentSettings({
   onChangePolicy,
   onResetCycle,
   onManageContent,
+  accountLabel,
   onAccount,
   onRoutines,
   catalogOnly,
@@ -536,7 +539,7 @@ function TouchParentSettings({
               <TouchButton label={allowlistCount ? "Manage channels" : "Add a channel"}
                 onPress={onManageContent} />
               {onRoutines ? <TouchButton label="Weekly routines" onPress={onRoutines} /> : null}
-              {onAccount ? <TouchButton label="Account & plan" onPress={onAccount} /> : null}
+              {onAccount ? <TouchButton label={accountLabel} onPress={onAccount} /> : null}
             </View>
           </View>
           <View style={[touch.column, wide && touch.wideColumn]}>

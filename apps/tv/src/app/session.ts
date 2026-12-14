@@ -18,7 +18,7 @@ import { loadStore, saveTimer } from "../data/timerStore";
 import type { AllowlistRepository } from "../data/allowlistRepo";
 import type { SqliteKv } from "../data/sqliteKv";
 import { addActivityResumeListener, deviceTime } from "../time/deviceTime";
-import { handlePhoneRequest, phoneChannelId } from "../phone/linkHandler";
+import { handlePhoneRequest, phoneChannelId, type PhoneSignIn } from "../phone/linkHandler";
 import { lookupOEmbed } from "../phone/oEmbed";
 import { createPhoneCatalog } from "../phone/youtubeCatalog";
 import { startPhoneLink } from "../phone/phoneLink";
@@ -76,6 +76,7 @@ export type SessionApi = {
   onPlaylistsUpdated: (entries: AllowlistEntry[]) => void;
   phoneUrl: string | null;
   phoneLinkOffline: boolean;
+  bindPhoneSignIn: (value: PhoneSignIn | null) => void;
   bindPhonePlayback: (playback: PhonePlayback) => void;
   subscriptionAccess: (account: string | null, access: AccessCheck | null) => void;
   basicPolicy: TimerPolicy | null;
@@ -102,6 +103,10 @@ export function useAppSession(): SessionApi {
   const accessRef = useRef<{ account: string; check: AccessCheck | null } | null>(null);
   const [basicPolicy, setBasicPolicy] = useState<TimerPolicy | null>(null);
   const phoneLinkWanted = useRef(false);
+  const phoneSignIn = useRef<PhoneSignIn | null>(null);
+  const bindPhoneSignIn = useCallback((value: PhoneSignIn | null) => {
+    phoneSignIn.current = value;
+  }, []);
   const phonePlaybackRef = useRef<PhonePlayback | null>(null);
   const changePolicyRef = useRef<(watchMin: number, restMin: number) => string | null>(
     () => "Not ready",
@@ -202,6 +207,7 @@ export function useAppSession(): SessionApi {
               entryId: event.entryId,
             },
             {
+              signIn: phoneSignIn.current,
               now: Date.now(), lookup: lookupOEmbed, catalog: createPhoneCatalog(),
               catalogOnly: () => subscriptionsEnabled && Boolean(session.kv.get(enrollmentKey)),
               catalogAvailable,
@@ -420,6 +426,7 @@ export function useAppSession(): SessionApi {
     },
     phoneUrl,
     phoneLinkOffline,
+    bindPhoneSignIn,
     bindPhonePlayback,
     subscriptionAccess,
     basicPolicy,

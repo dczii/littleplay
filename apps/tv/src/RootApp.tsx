@@ -110,7 +110,8 @@ export default function RootApp() {
       onClose={session.closeSettings}
       phoneUrl={session.phoneUrl}
       phoneLinkOffline={session.phoneLinkOffline}
-      onAccount={subscriptionsEnabled ? parent.openAccount : undefined}
+      onAccount={parent.openAccount}
+      accountLabel={subscriptionsEnabled ? "Account & plan" : parent.backupLabel}
       onRoutines={parent.openRoutines}
       catalogOnly={parent.catalogOnly}
     />

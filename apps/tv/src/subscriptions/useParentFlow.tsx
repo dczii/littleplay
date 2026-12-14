@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { validatePolicy } from "@littleplay/core";
 import type { SessionApi } from "../app/session";
 import { deviceTime } from "../time/deviceTime";
 import { enrollmentKey, hasFreeTrial, hasRoutines, readLocal, routineKey, type WeeklyRoutine } from "./access";
-import { subscriptionsEnabled } from "./config";
+import { useBackup } from "./useBackup";
+import { subscriptionConfig, subscriptionsEnabled } from "./config";
 import { clearParentPin, hasParentPin, setParentPin, unlockParentPin } from "./pin";
 import { useSubscription } from "./useSubscription";
 import { SubscriptionPinScreen } from "../ui/screens/SubscriptionPinScreen";
 import {
-  AccountScreen, ParentSignInScreen, PlansScreen, TrialScreen, WeeklyRoutineScreen,
+  BackupScreen, AccountScreen, ParentSignInScreen, PlansScreen, TrialScreen, WeeklyRoutineScreen,
 } from "../ui/screens/SubscriptionScreens";
 
 type Route = "intro" | "sign-in" | "recover" | "pin" | "trial" | "account" | "plans" | "routines";
@@ -23,6 +24,8 @@ export function useParentFlow(session: SessionApi) {
   const ticket = useRef(0);
   const owner = subscriptionsEnabled ? kv?.get(enrollmentKey) : null;
   const account = subscription.accountId;
+  const backup = useBackup(subscriptionsEnabled ? null : account,
+    snapshot?.phase === "Setup" ? undefined : snapshot?.policy);
   const parentId = account ?? (owner === "deleted" ? null : owner);
   const fresh = snapshot?.phase === "Setup";
   const catalogOnly = Boolean(owner);
@@ -38,6 +41,31 @@ export function useParentFlow(session: SessionApi) {
   }, [subscriptionAccess, account, subscription.check]);
 
   const { cancelSignIn } = subscription;
+  const [phoneState, setPhoneState] = useState<"idle" | "starting" | "failed">("idle");
+  const { bindPhoneSignIn, showSettings } = session;
+  useEffect(() => {
+    if (!Platform.isTV || subscriptionsEnabled || !showSettings ||
+        !subscriptionConfig.url || !subscriptionConfig.key || subscription.startupError) return;
+    bindPhoneSignIn({
+      signedIn: Boolean(account),
+      userCode: subscription.pair?.userCode,
+      pending: phoneState === "starting",
+      failed: phoneState === "failed",
+      start: () => {
+        bindPhoneSignIn(null);
+        const current = ++ticket.current;
+        setPhoneState("starting");
+        setRoute("account");
+        const fail = () => {
+          if (current === ticket.current) setPhoneState("failed");
+        };
+        void subscription.signIn(fail, () => setPhoneState("idle")).then(() => {
+          if (current === ticket.current) setPhoneState("idle");
+        }, fail);
+      },
+    });
+    return () => bindPhoneSignIn(null);
+  }, [account, bindPhoneSignIn, phoneState, showSettings, subscription]);
   useEffect(() => {
     if (!subscriptionsEnabled) return;
     const listener = AppState.addEventListener("change", (state) => {
@@ -57,6 +85,7 @@ export function useParentFlow(session: SessionApi) {
   }
 
   function back() {
+    setPhoneState("idle");
     ++ticket.current;
     if (screenRoute === "plans") {
       setRoute("account");
@@ -79,7 +108,7 @@ export function useParentFlow(session: SessionApi) {
   }
 
   function openAccount() {
-    if (account) setRoute("account");
+    if (!subscriptionsEnabled || account) setRoute("account");
     else setRoute(owner ? "sign-in" : "intro");
   }
 
@@ -89,6 +118,17 @@ export function useParentFlow(session: SessionApi) {
   }
 
   let panel = null;
+  if (kv && !subscriptionsEnabled && screenRoute === "account" && snapshot) {
+    panel = account ? (
+      <BackupScreen email={subscription.email} backup={backup} policy={snapshot.policy}
+        onBack={back} onRestore={session.changePolicy}
+        onSignOut={async (remove) => { await subscription.signOut(remove); back(); }} />
+    ) : (
+      <ParentSignInScreen backup pair={subscription.pair} onBack={back}
+        startupError={subscription.startupError}
+        signIn={(onError) => subscription.signIn(onError, () => setRoute("account"))} />
+    );
+  }
   if (kv && subscriptionsEnabled) {
     switch (screenRoute) {
       case "intro":
@@ -181,7 +221,10 @@ export function useParentFlow(session: SessionApi) {
   return {
     panel, panelKey: screenRoute, catalogOnly, catalogAvailable, premium,
     loading: subscriptionsEnabled && subscription.loading && fresh,
-    canBack: Boolean(route), back, openSettings, openAccount,
+    canBack: Boolean(route), back, openSettings,
+    openAccount: subscriptionsEnabled || (subscriptionConfig.url && subscriptionConfig.key)
+      ? openAccount : undefined,
+    backupLabel: account ? "Timer backup · " + backup.status : "Save settings with Google",
     openRoutines: premium ? () => setRoute("routines") : undefined,
   };
 }

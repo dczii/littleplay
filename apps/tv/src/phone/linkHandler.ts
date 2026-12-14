@@ -52,7 +52,16 @@ export type PhoneCatalog = {
   library: () => Promise<{ connected: boolean; cards: ShowCard[] }>;
 };
 
+export type PhoneSignIn = {
+  signedIn: boolean;
+  userCode?: string;
+  pending: boolean;
+  failed: boolean;
+  start: () => void;
+};
+
 export type LinkHandlerDeps = {
+  signIn?: PhoneSignIn | null;
   now: number;
   catalogOnly?: () => boolean;
   catalogAvailable?: () => boolean;
@@ -194,6 +203,20 @@ export async function handlePhoneRequest(
   deps: LinkHandlerDeps,
   actions?: PhoneActions,
 ): Promise<LinkHandlerResult> {
+  if (request.route === "signin") {
+    const auth = deps.signIn;
+    if (!auth) return json(404, { error: "Open Parent Settings on the TV." });
+    if (request.method === "PUT") {
+      if (!auth.signedIn && !auth.pending && !auth.userCode) {
+        auth.start();
+        return json(202, { pending: true });
+      }
+    } else if (request.method !== "GET") {
+      return json(405, { error: "Method not allowed" });
+    }
+    if (auth.signedIn) return json(200, { signedIn: true });
+    return json(200, { userCode: auth.userCode, pending: auth.pending, failed: auth.failed });
+  }
   if (
     request.route === "remote" ||
     request.route === "now" ||

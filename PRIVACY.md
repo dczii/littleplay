@@ -8,7 +8,14 @@ when a parent uses the app.
 
 ## Information the app handles
 
-LittlePlay's standard setup works without a LittlePlay account. When the app
+LittlePlay's standard setup works without a LittlePlay account. Optional Google sign-in saves watch and break durations to Supabase under
+the parent's account ID. The PIN, selected shows and playback positions stay
+on the device. Signing out stops backups and keeps local settings. Deleting
+the LittlePlay account under Parent Settings → Timer backup removes the
+hosted backup. The Wi-Fi remote can display a temporary Google pairing
+code while Parent Settings is open on TV.
+
+When the app
 offers parent account enrollment, parents can use Google to sign in for
 trials and subscriptions.
 

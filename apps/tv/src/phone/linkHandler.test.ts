@@ -504,3 +504,32 @@ describe("enrolled phone catalog", () => {
     expect(db.list()).toHaveLength(0);
   });
 });
+
+describe("TV sign-in from the phone remote", () => {
+  const start = vi.fn();
+  const auth = { start, signedIn: false, pending: false, failed: false };
+  const request = (method: string, signIn?: typeof auth & { userCode?: string }) =>
+    handlePhoneRequest(repo(), { method, route: "signin", body: "", entryId: "" }, { now, signIn });
+
+  it("requires the TV settings binding and an explicit PUT", async () => {
+    start.mockClear();
+    expect((await request("PUT")).status).toBe(404);
+    expect((await request("GET", auth)).status).toBe(200);
+    expect((await request("POST", auth)).status).toBe(405);
+    expect(start).not.toHaveBeenCalled();
+    expect((await request("PUT", auth)).status).toBe(202);
+    expect(start).toHaveBeenCalledOnce();
+  });
+
+  it("exposes only the pairing code and status and never restarts active pairing", async () => {
+    start.mockClear();
+    const pair = { ...auth, userCode: "TEST-CODE", handle: "private", idToken: "private" };
+    expect(JSON.parse((await request("PUT", pair)).body)).toEqual({
+      userCode: "TEST-CODE", pending: false, failed: false,
+    });
+    await request("PUT", { ...auth, pending: true });
+    expect(JSON.parse((await request("PUT", { ...pair, signedIn: true })).body))
+      .toEqual({ signedIn: true });
+    expect(start).not.toHaveBeenCalled();
+  });
+});

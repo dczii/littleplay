@@ -3,12 +3,6 @@ package expo.modules.androididentity
 import android.app.Activity
 import android.os.Handler
 import android.os.Looper
-import androidx.credentials.CredentialManager
-import androidx.credentials.CustomCredential
-import androidx.credentials.GetCredentialRequest
-import androidx.credentials.exceptions.GetCredentialCancellationException
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -31,21 +25,7 @@ class LittlePlaySubscriptionsModule : Module() {
     Constant("available") { true }
 
     AsyncFunction("signInGoogle") Coroutine { webClientId: String, nonce: String ->
-      withContext(Dispatchers.Main.immediate) {
-        val host = activity()
-        val option = GetSignInWithGoogleOption.Builder(webClientId).setNonce(nonce).build()
-        val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-        val credential = try {
-          CredentialManager.create(host).getCredential(host, request).credential
-        } catch (_: GetCredentialCancellationException) {
-          error("Google sign-in was canceled.")
-        }
-        check(credential is CustomCredential &&
-          credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-          "Google sign-in returned an unexpected credential."
-        }
-        GoogleIdTokenCredential.createFrom(credential.data).idToken
-      }
+      googleToken(activity(), webClientId, nonce)
     }
 
     AsyncFunction("listPlans") Coroutine { ->

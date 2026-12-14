@@ -48,3 +48,20 @@ Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROL
 | `delete-account` | POST with the parent's authenticated session following explicit confirmation. Returns `{deleted:true}`. |
 
 [Google device authorization](https://developers.google.com/identity/protocols/oauth2/limited-input-device) · [Supabase Google sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [Google Play billing backend](https://developer.android.com/google/play/billing/backend) · [Authenticated Pub/Sub push](https://cloud.google.com/pubsub/docs/authenticate-push-subscriptions)
+
+## Optional timer backup in basic builds
+
+Keep SUBSCRIPTIONS_ENABLED=false. Configure Google Auth as above. Deploy tv-auth
+and delete-account with their existing config and the two Google TV secrets.
+Set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and GOOGLE_PARENT_WEB_CLIENT_ID in
+the Expo build and rebuild Android. No billing credentials are needed for backup.
+
+For a new project use the repository migrations in order. If using the standalone
+dashboard SQL for backup only, it already creates the TV pairing objects from
+the subscriptions migration and the timer table. Do not replay the migrations
+over that installation without reconciling the shared objects first.
+
+Open Parent Settings and scan the local QR code. Start Google sign-in on the
+phone and verify the matching TV code. Initial login preserves existing account
+times. Choose which values to use on the TV. Subsequent changes update the
+backup. Retry a failed save with Save device times to account.

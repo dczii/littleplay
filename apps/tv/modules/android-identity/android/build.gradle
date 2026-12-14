@@ -41,11 +41,9 @@ android {
   }
 }
 
-if (subscriptionsEnabled) {
-  dependencies {
-    implementation 'com.android.billingclient:billing:8.1.0'
+dependencies {
+    if (subscriptionsEnabled) implementation 'com.android.billingclient:billing:8.1.0'
     implementation 'androidx.credentials:credentials:1.5.0'
     implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
     implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
-  }
 }

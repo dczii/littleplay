@@ -24,7 +24,9 @@ function native(): NativeSubscriptions {
 
 /** Pass the SHA-256 digest of the raw nonce used for the Supabase token exchange. */
 export async function signInGoogle(webClientId: string, nonce: string): Promise<string> {
-  return native().signInGoogle(webClientId, nonce);
+  const module = requireOptionalNativeModule<NativeSubscriptions>("LittlePlaySubscriptions");
+  if (!module?.signInGoogle) throw new Error("Update LittlePlay to sign in with Google.");
+  return module.signInGoogle(webClientId, nonce);
 }
 
 export async function listPlans(): Promise<StorePlan[]> {

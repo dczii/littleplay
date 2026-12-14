@@ -166,7 +166,7 @@ class PhoneLinkServer(
       return when (parts[3]) {
         "links" -> Action.Collection
         "remote" -> Action.Remote
-        "now", "volume", "presets" -> Action.ReadWrite(parts[3])
+        "now", "volume", "presets", "signin" -> Action.ReadWrite(parts[3])
         "timer" -> Action.Timer
         "find" -> Action.Find
         "library" -> Action.Library

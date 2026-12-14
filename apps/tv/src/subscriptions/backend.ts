@@ -21,13 +21,23 @@ export type TvPair = {
 
 type TvPoll = { pending: true; interval?: number } | { idToken: string };
 
-let client: ReturnType<typeof createClient> | undefined;
+export type Backup = { user_id: string; watch_minutes: number; rest_minutes: number };
+type Database = {
+  public: {
+    Tables: {
+      timer_backups: { Row: Backup; Insert: Backup; Update: Partial<Backup>; Relationships: [] };
+    };
+    Views: Record<never, never>;
+    Functions: Record<"get_access" | "start_trial", { Args: Record<never, never>; Returns: Access }>;
+  };
+};
+let client: ReturnType<typeof createClient<Database>> | undefined;
 
 export function subscriptionBackend() {
   if (!subscriptionConfig.url || !subscriptionConfig.key) {
     throw new Error("Parent accounts are unavailable on this build.");
   }
-  return client ??= createClient(subscriptionConfig.url, subscriptionConfig.key, {
+  return client ??= createClient<Database>(subscriptionConfig.url, subscriptionConfig.key, {
     auth: {
       storage: {
         getItem: SecureStore.getItemAsync,

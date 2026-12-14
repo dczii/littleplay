@@ -56,7 +56,7 @@ export function useSubscription(kv: SqliteKv | null) {
   }, [refresh]);
 
   useEffect(() => {
-    if (!subscriptionsEnabled || !kv) return;
+    if (!kv || (!subscriptionsEnabled && (!subscriptionConfig.url || !subscriptionConfig.key))) return;
     try {
       const { auth } = subscriptionBackend();
       const { data: { subscription } } = auth.onAuthStateChange((_event, next) => {
@@ -65,8 +65,8 @@ export function useSubscription(kv: SqliteKv | null) {
         if (userId !== accountRef.current) {
           ++request.current;
           accountRef.current = userId;
-          if (userId) kv.set(enrollmentKey, userId);
-          setCheck(userId ? readLocal(kv, accessKey(userId)) : null);
+          if (subscriptionsEnabled && userId) kv.set(enrollmentKey, userId);
+          setCheck(subscriptionsEnabled && userId ? readLocal(kv, accessKey(userId)) : null);
         }
         setSession(next);
         setLoading(false);
@@ -80,7 +80,7 @@ export function useSubscription(kv: SqliteKv | null) {
 
   const accountId = session?.user.id ?? null;
   useEffect(() => {
-    if (!accountId) return;
+    if (!subscriptionsEnabled || !accountId) return;
     const sync = () => {
       void refresh().catch(() => {});
       void restore(true).catch(() => {});
