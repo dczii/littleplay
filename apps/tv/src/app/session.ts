@@ -16,22 +16,23 @@ import {
 import { openLittlePlayDb, type AppDatabase } from "../data/openDb";
 import { loadStore, saveTimer } from "../data/timerStore";
 import type { AllowlistRepository } from "../data/allowlistRepo";
-import type { SqliteKv } from "../data/sqliteKv";
+import { KV_KEYS, type SqliteKv } from "../data/sqliteKv";
 import { addActivityResumeListener, deviceTime } from "../time/deviceTime";
 import { handlePhoneRequest, phoneChannelId, type PhoneSignIn } from "../phone/linkHandler";
 import { lookupOEmbed } from "../phone/oEmbed";
 import { createPhoneCatalog } from "../phone/youtubeCatalog";
 import { startPhoneLink } from "../phone/phoneLink";
-import { subscriptionsEnabled } from "../subscriptions/config";
+import { phoneBackupEnabled, subscriptionsEnabled } from "../subscriptions/config";
 import { filterPresetEntries } from "../subscriptions/catalog";
 import { restoreShows, toBackupShows } from "../subscriptions/backup";
 import type { BackupAccess } from "../subscriptions/useBackup";
 import { basicPolicyKey, cyclePolicy, enrollmentKey, hasFreeTrial, readLocal, type AccessCheck } from "../subscriptions/access";
 import { loadCursor, saveCursor as saveAllowlistCursor } from "../player/cursorStore";
 
-export type WizardStep = "timerSetup" | null;
+export type WizardStep = "tour" | "timerSetup" | null;
 
 export type AppSession = {
+  showTour: boolean;
   engine: TimerEngine;
   kv: SqliteKv;
   allowlist: AllowlistRepository;
@@ -48,6 +49,7 @@ export function createSession(): AppSession {
   const loaded = loadStore(db.kv);
   const engine = new TimerEngine(loaded.timer);
   return {
+    showTour: loaded.showTour,
     engine,
     kv: db.kv,
     allowlist: db.allowlist,
@@ -61,6 +63,7 @@ export type SessionApi = BackupAccess & {
   snapshot: TimerSnapshot | null;
   bootError: string | null;
   wizardStep: WizardStep;
+  dismissTour: () => void;
   showSettings: boolean;
   contentRoute: ContentRoute;
   allowlistEntries: AllowlistEntry[];
@@ -93,6 +96,7 @@ export function useAppSession(): SessionApi {
   const sessionRef = useRef<AppSession | null>(null);
   const [snapshot, setSnapshot] = useState<TimerSnapshot | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
+  const [showTour, setShowTour] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [contentRoute, setContentRoute] = useState<ContentRoute>(null);
   const [allowlistEntries, setAllowlistEntries] = useState<AllowlistEntry[]>(
@@ -172,6 +176,7 @@ export function useAppSession(): SessionApi {
     try {
       const session = createSession();
       sessionRef.current = session;
+      setShowTour(session.showTour);
       const now = deviceTime();
       const event = session.engine.tick(now);
       session.firstTickDone = true;
@@ -210,6 +215,7 @@ export function useAppSession(): SessionApi {
             },
             {
               signIn: phoneSignIn.current,
+              phoneBackupEnabled,
               now: Date.now(), lookup: lookupOEmbed, catalog: createPhoneCatalog(),
               catalogOnly: () => subscriptionsEnabled && Boolean(session.kv.get(enrollmentKey)),
               catalogAvailable,
@@ -264,7 +270,7 @@ export function useAppSession(): SessionApi {
     };
   }, []);
 
-  const onSetup = snapshot?.phase === "Setup";
+  const onSetup = snapshot?.phase === "Setup" && !showTour;
 
   useEffect(() => {
     if (!showSettings && !onSetup) return;
@@ -425,13 +431,23 @@ export function useAppSession(): SessionApi {
     setContentRoute(null);
   }, []);
 
+  const dismissTour = useCallback(() => {
+    try {
+      sessionRef.current?.kv.set(KV_KEYS.tourDismissed, "1");
+    } catch {
+      // A failed preference write should never block timer setup.
+    }
+    setShowTour(false);
+  }, []);
+
   const effectiveWizard: WizardStep =
-    snapshot?.phase === "Setup" ? "timerSetup" : null;
+    snapshot?.phase !== "Setup" ? null : showTour ? "tour" : "timerSetup";
 
   return {
     snapshot,
     bootError,
     wizardStep: effectiveWizard,
+    dismissTour,
     showSettings,
     contentRoute,
     allowlistEntries,

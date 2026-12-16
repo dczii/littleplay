@@ -62,6 +62,7 @@ export type PhoneSignIn = {
 
 export type LinkHandlerDeps = {
   signIn?: PhoneSignIn | null;
+  phoneBackupEnabled?: boolean;
   now: number;
   catalogOnly?: () => boolean;
   catalogAvailable?: () => boolean;
@@ -245,6 +246,7 @@ async function handleRemote(
     if (request.route === "now") return json(200, { id: currentId, ...mode });
     return json(200, {
       ...mode,
+      ...(deps.phoneBackupEnabled ? { phoneBackupEnabled: true } : {}),
       links: entries.map(toView),
       currentId,
       phase: snapshot.phase,

@@ -9,6 +9,7 @@ export type SqlExecutor = {
 export type SqlValue = string | number | null | Uint8Array;
 
 export const KV_KEYS = {
+  tourDismissed: "tour_dismissed",
   phase: "phase",
   watchDurationMs: "watch_duration_ms",
   restDurationMs: "rest_duration_ms",

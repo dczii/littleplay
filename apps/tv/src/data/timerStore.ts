@@ -23,12 +23,14 @@ function writeNullable(kv: SqliteKv, key: string, value: number | null): void {
 
 export type LoadedStore = {
   timer: PersistedTimer;
+  showTour: boolean;
 };
 
 export function loadStore(kv: SqliteKv): LoadedStore {
   const map = kv.getAll();
+  const unseen = !map.has(KV_KEYS.tourDismissed);
   if (!map.has(KV_KEYS.phase)) {
-    return { timer: freshPersistedTimer() };
+    return { timer: freshPersistedTimer(), showTour: unseen };
   }
 
   const phase = (map.get(KV_KEYS.phase) ?? "Setup") as TimerPhase;
@@ -49,7 +51,7 @@ export function loadStore(kv: SqliteKv): LoadedStore {
     deadlineBootCount: readNumber(map, KV_KEYS.deadlineBootCount),
   };
 
-  return { timer };
+  return { timer, showTour: unseen && phase === "Setup" };
 }
 
 export function saveTimer(kv: SqliteKv, timer: PersistedTimer): void {

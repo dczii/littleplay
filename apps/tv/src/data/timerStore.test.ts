@@ -1,4 +1,4 @@
-import { createMemorySqlExecutor, SqliteKv } from "./sqliteKv";
+import { createMemorySqlExecutor, KV_KEYS, SqliteKv } from "./sqliteKv";
 import { loadStore, saveTimer } from "./timerStore";
 import {
   DEFAULT_POLICY,
@@ -34,4 +34,32 @@ describe("sqlite kv timer mapping", () => {
     const keys = [...kv.getAll().keys()];
     expect(keys.some((k) => k.startsWith("pin"))).toBe(false);
   });
+});
+
+describe("first-run tour", () => {
+  it("keeps an unfinished tour available until skipped or finished", () => {
+    const db = createMemorySqlExecutor();
+    const kv = new SqliteKv(db);
+    kv.migrate();
+    const fresh = loadStore(kv);
+    expect(fresh.showTour).toBe(true);
+    saveTimer(kv, fresh.timer);
+    expect(loadStore(new SqliteKv(db)).showTour).toBe(true);
+
+    kv.set(KV_KEYS.tourDismissed, "1");
+    saveTimer(kv, fresh.timer);
+    const reopened = loadStore(new SqliteKv(db));
+    expect(reopened.showTour).toBe(false);
+    expect(reopened.timer).toEqual(fresh.timer);
+  });
+
+  it.each(["AwaitingConfirmation", "Playing", "Resting"] as const)(
+    "leaves existing installs in %s alone without a tour preference",
+    (phase) => {
+      const kv = new SqliteKv(createMemorySqlExecutor());
+      kv.migrate();
+      saveTimer(kv, { ...freshPersistedTimer(), phase });
+      expect(loadStore(kv).showTour).toBe(false);
+    },
+  );
 });

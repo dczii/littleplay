@@ -511,6 +511,19 @@ describe("TV sign-in from the phone remote", () => {
   const request = (method: string, signIn?: typeof auth & { userCode?: string }) =>
     handlePhoneRequest(repo(), { method, route: "signin", body: "", entryId: "" }, { now, signIn });
 
+  it("can explain backup during setup without enabling sign-in", async () => {
+    const deps = { now, phoneBackupEnabled: true };
+    const remote = await handlePhoneRequest(
+      repo(), { method: "GET", route: "remote", body: "", entryId: "" }, deps,
+      actions({ phase: "Setup", watchMin: 15, restMin: 30, remainingMs: 0, currentId: null }),
+    );
+    expect(JSON.parse(remote.body).phoneBackupEnabled).toBe(true);
+    const start = await handlePhoneRequest(
+      repo(), { method: "PUT", route: "signin", body: "", entryId: "" }, deps,
+    );
+    expect(start.status).toBe(404);
+  });
+
   it("requires the TV settings binding and an explicit PUT", async () => {
     start.mockClear();
     expect((await request("PUT")).status).toBe(404);

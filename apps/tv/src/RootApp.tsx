@@ -6,6 +6,7 @@ import { moveTaskToBack } from "youtube-player";
 import { useAppSession } from "./app/session";
 import { usePlayerSession } from "./player/PlayerSession";
 import { usePlaybackController } from "./player/usePlaybackController";
+import { TourScreen } from "./ui/screens/TourScreen";
 import { TimerSetupScreen } from "./ui/screens/TimerSetupScreen";
 import {
   PlayingShell,
@@ -51,7 +52,9 @@ export default function RootApp() {
   const phase = session.snapshot?.phase;
   // Only between shows and outside settings, so it never interrupts a child or a parent.
   const { dismiss: dismissUpdate, ...update } = useAppUpdate();
-  const showUpdate = update.available && (phase === "Setup" || phase === "AwaitingConfirmation") &&
+  const showingTour = session.wizardStep === "tour" && !parent.panel;
+  const [tourStep, setTourStep] = useState(0);
+  const showUpdate = !showingTour && update.available && (phase === "Setup" || phase === "AwaitingConfirmation") &&
     !parent.panel && !contentRoute && !showSettings;
 
   useEffect(() => {
@@ -61,6 +64,11 @@ export default function RootApp() {
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (showingLaunch) return false;
+      if (showingTour) {
+        if (tourStep === 0) return false;
+        setTourStep(tourStep - 1);
+        return true;
+      }
       if (showUpdate) {
         dismissUpdate();
         return true;
@@ -84,7 +92,7 @@ export default function RootApp() {
       return phase === "Resting" || phase === "AwaitingConfirmation";
     });
     return () => sub.remove();
-  }, [showingLaunch, showUpdate, dismissUpdate, canBack, back, contentRoute, closeContent, showSettings, closeSettings, phase]);
+  }, [showingLaunch, showingTour, tourStep, showUpdate, dismissUpdate, canBack, back, contentRoute, closeContent, showSettings, closeSettings, phase]);
 
   if (session.bootError) {
     return (
@@ -154,6 +162,16 @@ export default function RootApp() {
   } else if (session.showSettings && session.snapshot.phase !== "Playing") {
     screenKey = "settings";
     screen = settings;
+  } else if (showingTour) {
+    screenKey = "wizard-tour";
+    screen = (
+      <TourScreen
+        step={tourStep}
+        onStep={setTourStep}
+        onDismiss={session.dismissTour}
+        catalogOnly={parent.catalogOnly}
+      />
+    );
   } else if (session.wizardStep === "timerSetup") {
     screenKey = "wizard-timer";
     screen = (

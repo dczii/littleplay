@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { AppState, Platform } from "react-native";
+import { AppState } from "react-native";
 import { validatePolicy } from "@littleplay/core";
 import type { SessionApi } from "../app/session";
 import { deviceTime } from "../time/deviceTime";
 import { enrollmentKey, hasFreeTrial, hasRoutines, readLocal, routineKey, type WeeklyRoutine } from "./access";
 import { useBackup } from "./useBackup";
-import { subscriptionConfig, subscriptionsEnabled } from "./config";
+import { phoneBackupEnabled, subscriptionConfig, subscriptionsEnabled } from "./config";
 import { clearParentPin, hasParentPin, setParentPin, unlockParentPin } from "./pin";
 import { useSubscription } from "./useSubscription";
 import { SubscriptionPinScreen } from "../ui/screens/SubscriptionPinScreen";
@@ -43,8 +43,7 @@ export function useParentFlow(session: SessionApi) {
   const [phoneState, setPhoneState] = useState<"idle" | "starting" | "failed">("idle");
   const { bindPhoneSignIn, showSettings } = session;
   useEffect(() => {
-    if (!Platform.isTV || subscriptionsEnabled || !showSettings ||
-        !subscriptionConfig.url || !subscriptionConfig.key || subscription.startupError) return;
+    if (!phoneBackupEnabled || !showSettings || subscription.startupError) return;
     bindPhoneSignIn({
       signedIn: Boolean(account),
       userCode: subscription.pair?.userCode,

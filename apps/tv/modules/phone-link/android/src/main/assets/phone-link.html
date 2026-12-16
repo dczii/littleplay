@@ -37,6 +37,32 @@
         font-size: 0.8rem;
         margin: 0 0 1.25rem;
       }
+      .page-heading, .tour-actions, .tour-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+      .tour-link {
+        color: #ff9a83;
+        background: transparent;
+        padding: 0.65rem 0.35rem;
+        font-size: 0.9rem;
+        min-height: 44px;
+      }
+      #tour {
+        padding: 0.5rem 1rem 1rem;
+        background: linear-gradient(130deg, #21334b, #121c2b);
+        border: 1px solid #33465f;
+        border-radius: 1rem;
+        margin: 0.5rem 0 1.25rem;
+      }
+      #tour-progress { color: #65d6a6; font-weight: 700; font-size: 0.85rem; }
+      #tour h2 { margin: 0.2rem 0; font-size: 1.35rem; }
+      #tour-copy { margin: 0.5rem 0 1rem; line-height: 1.45; }
+      #tour-next { margin-left: auto; min-width: 6rem; }
+      .tour-focus { outline: 2px solid #65d6a6; outline-offset: 4px; border-radius: 0.9rem; }
+      #account.tour-deferred { display: none; }
       #account { background: #151f30; padding: 1rem; border-radius: 1rem; margin-bottom: 1rem; }
       #account p { margin: 0 0 0.65rem; line-height: 1.45; }
       #account a { color: #ff9a83; font-weight: 700; }
@@ -529,12 +555,31 @@
   </head>
   <body>
     <main>
-      <h1 id="page-title">Channels</h1>
-      <p class="lead">
-        Channels changes what is playing. Minutes sets watch and break time.
-        Stay on the same Wi-Fi.
-      </p>
-      <p class="version">App version {{APP_VERSION}}</p>
+      <div class="page-heading">
+        <h1 id="page-title">Channels</h1>
+        <button type="button" class="tour-link" id="tour-open" hidden>Quick tour</button>
+      </div>
+      <section id="tour" aria-label="Phone remote tour" hidden>
+        <div class="tour-meta">
+          <span id="tour-progress"></span>
+          <button type="button" id="tour-skip" class="tour-link">Skip tour</button>
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+          <h2 id="tour-title"></h2>
+          <p id="tour-copy"></p>
+        </div>
+        <div class="tour-actions">
+          <button type="button" id="tour-back" class="tour-link">Back</button>
+          <button type="button" id="tour-next">Next</button>
+        </div>
+      </section>
+      <div id="intro">
+        <p class="lead">
+          Channels changes what is playing. Minutes sets watch and break time.
+          Stay on the same Wi-Fi.
+        </p>
+        <p class="version">App version {{APP_VERSION}}</p>
+      </div>
       <section id="account" aria-label="TV sign-in" hidden>
         <p id="account-status" role="status"></p>
         <button type="button" id="google-start">Sign in with Google</button>
@@ -675,6 +720,14 @@
       const accountStatus = document.getElementById("account-status");
       const pairing = document.getElementById("google-pair");
       let checkingAccount = false;
+      let backupEnabled = false;
+      function showAccountHint() {
+        account.hidden = !backupEnabled;
+        signInButton.hidden = true;
+        pairing.hidden = true;
+        document.getElementById("google-code").textContent = "";
+        accountStatus.textContent = "To back up with Google, finish setup and open Parent settings on the TV. Leave it open until the sign-in button appears here.";
+      }
       async function checkAccount(start = false) {
         if (checkingAccount) return;
         checkingAccount = true;
@@ -684,7 +737,7 @@
             method: start ? "PUT" : "GET", cache: "no-store"
           });
           if (response.status === 404) {
-            account.hidden = true;
+            showAccountHint();
             return;
           }
           if (!response.ok) throw new Error();
@@ -696,12 +749,12 @@
           accountStatus.textContent = state.signedIn
             ? "TV signed in. Manage your settings backup in Parent Settings on the TV."
             : state.userCode
-            ? "Check that this code matches your TV. Enter it on Google, then return here."
+            ? "Check that the code below matches your TV. Open Google, enter the code, choose your Gmail account and review the request. Return here after you approve it."
             : state.pending
             ? "Getting a code from Google…"
             : state.failed
             ? "Sign-in failed or the code expired. Please try again."
-            : "Optional · Sign in on this TV to back up your times and shows.";
+            : "Optional · Use your Google account (Gmail) to back up your timers and shows. Keep Parent settings open on the TV.";
         } catch {
           pairing.hidden = true;
           accountStatus.textContent = "Cannot reach the TV. Keep Parent Settings open and check Wi-Fi.";
@@ -712,9 +765,8 @@
       }
       signInButton.addEventListener("click", () => checkAccount(true));
       document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) checkAccount();
+        if (backupEnabled && !document.hidden) checkAccount();
       });
-      checkAccount();
       const timerApi = base + "/api/timer";
       const listEl = document.getElementById("list");
       const errorEl = document.getElementById("error");
@@ -1026,6 +1078,91 @@
         render(links);
       }
 
+      const tour = document.getElementById("tour");
+      const tourOpen = document.getElementById("tour-open");
+      const tourNext = document.getElementById("tour-next");
+      const tourBack = document.getElementById("tour-back");
+      // Scope dismissal to this installation without storing the remote URL.
+      const tourKey = "littleplay.tour." + token.slice(0, 12);
+      let tourIndex = 0;
+      let originalTab;
+      let tourTarget;
+      let tourSteps = [];
+
+      function showTourStep(index) {
+        const step = tourSteps[index];
+        tourIndex = index;
+        if (tourTarget) tourTarget.classList.remove("tour-focus");
+        tourTarget = step.target;
+        account.classList.toggle("tour-deferred", tourTarget !== account);
+        tourTarget.classList.add("tour-focus");
+        showTab(step.tab);
+        document.getElementById("tour-progress").textContent =
+          "Quick tour · " + (index + 1) + " of " + tourSteps.length;
+        document.getElementById("tour-title").textContent = step.title;
+        document.getElementById("tour-copy").textContent = step.copy;
+        tourBack.hidden = index === 0;
+        tourNext.textContent = index === tourSteps.length - 1 ? "Done" : "Next";
+        if (index === 0) tourNext.focus({ preventScroll: true });
+      }
+
+      function openTour() {
+        originalTab = tabsEl.dataset.tab;
+        tour.hidden = false;
+        tourOpen.hidden = true;
+        document.getElementById("intro").hidden = true;
+        showTourStep(0);
+      }
+
+      function closeTour() {
+        tour.hidden = true;
+        tourOpen.hidden = false;
+        document.getElementById("intro").hidden = false;
+        tourTarget.classList.remove("tour-focus");
+        account.classList.remove("tour-deferred");
+        showTab(originalTab);
+        try { localStorage.setItem(tourKey, "done"); } catch {}
+        tourOpen.focus({ preventScroll: true });
+      }
+
+      function initTour() {
+        tourSteps = [
+          {
+            title: "Choose shows",
+            copy: catalogOnly
+              ? "Tap Choose built-in shows, then Add beside each show you want on the TV."
+              : "Paste a YouTube link or type a show name. Tap Find, then Add beside a video or playlist.",
+            tab: "channels", target: catalogOnly ? chooseShows : form,
+          },
+          {
+            title: "Use your phone as a remote",
+            copy: "Stay on the same Wi-Fi as the TV. Tap Left or Right to switch channels and drag the slider to adjust TV volume.",
+            tab: "channels", target: document.querySelector(".remote"),
+          },
+          {
+            title: "Set watch and break times",
+            copy: "Save your first timers on the TV. After that, use + and − or a preset in Minutes. Changes save automatically.",
+            tab: "minutes", target: tabsEl,
+          },
+        ];
+        if (backupEnabled) tourSteps.push({
+          title: "Connect your Google account",
+          copy: "Back up your timers and shows with Google. When you sign in, check that the code matches your TV. Enter it on Google and choose your Gmail account.",
+          tab: "channels", target: account,
+        });
+        tourOpen.hidden = false;
+        try { if (localStorage.getItem(tourKey)) return; } catch {}
+        openTour();
+      }
+
+      tourOpen.addEventListener("click", openTour);
+      tourBack.addEventListener("click", () => showTourStep(tourIndex - 1));
+      tourNext.addEventListener("click", () => {
+        if (tourIndex === tourSteps.length - 1) closeTour();
+        else showTourStep(tourIndex + 1);
+      });
+      document.getElementById("tour-skip").addEventListener("click", closeTour);
+
       async function loadRemote() {
         const res = await fetch(remoteApi);
         if (!res.ok) throw new Error("load");
@@ -1049,6 +1186,12 @@
         paintMinutes();
         render(Array.isArray(data.links) ? data.links : []);
         bannerEl.hidden = true;
+        if (!ready) {
+          backupEnabled = data.phoneBackupEnabled === true;
+          showAccountHint();
+          if (backupEnabled) checkAccount();
+          initTour();
+        }
         ready = true;
       }
 
@@ -1323,7 +1466,7 @@
         if (!data.connected) {
           libraryNote.hidden = false;
           libraryNote.textContent =
-            "Connect YouTube on the TV to add playlists from your account.";
+            "To add a playlist, paste its YouTube link above and tap Find.";
         }
       }
 
@@ -1390,6 +1533,10 @@
 
       document.querySelectorAll(".tabs button").forEach(function (button) {
         button.addEventListener("click", function () {
+          if (!tour.hidden) {
+            closeTour();
+            button.focus({ preventScroll: true });
+          }
           selectTab(button.dataset.tab);
         });
       });
@@ -1438,7 +1585,7 @@
       });
       setInterval(function () {
         checkNow();
-        if (!document.hidden) checkAccount();
+        if (backupEnabled && !document.hidden) checkAccount();
         if (!document.hidden && tabsEl.dataset.tab === "channels") syncVolume();
       }, 4000);
     </script>
