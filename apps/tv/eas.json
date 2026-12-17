@@ -21,6 +21,12 @@
         "releaseStatus": "draft"
       }
     },
+    "play-internal": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "completed"
+      }
+    },
     "closed": {
       "android": {
         "track": "alpha",

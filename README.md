@@ -62,7 +62,7 @@ phase-driven D-pad shell. Copy `apps/tv/.env.example` → `.env` for API
 keys. Expo SDK 57 wants Node 22 (see `.nvmrc`). Assemble needs JDK 17 and
 an Android SDK; hardware OAuth / player verification is Step 5.
 
-### Android production bundle
+### Android release for internal testing
 
 Run these commands from the repository root with Node 22 and an authenticated
 EAS CLI. Update the version in both `apps/tv/app.json` and `apps/tv/package.json`
@@ -71,13 +71,20 @@ and increment `android.versionCode` in the Expo config for each release.
 ```sh
 pnpm --filter tv typecheck
 pnpm test
-cd apps/tv
-eas build --platform android --profile production
+pnpm --filter tv release:internal
 ```
 
-The production profile builds a signed Android App Bundle for TV and touch
-devices. Google Play submission is a separate step. Update the public
-`app_release` version code only after the release is available on Google Play.
+The [Expo workflow](apps/tv/.eas/workflows/play-internal.yml) builds a signed
+Android App Bundle for TV and touch devices. On success it submits that exact
+build to the Google Play internal testing track using the `play-internal`
+profile. Each release needs a new version code. It does not update the public
+release or the closed testing track.
+
+For a build without submission, run `eas build -p android --profile production`
+from `apps/tv`. To submit an existing build or retry only the submission, run
+`eas submit -p android --profile play-internal --id <build-id>` there.
+The original `production` submission profile still creates an internal draft.
+Update `app_release` only after the public release is available on Google Play.
 
 ## Debugging the TV (wireless adb)
 
