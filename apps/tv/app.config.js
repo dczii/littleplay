@@ -21,6 +21,7 @@ module.exports = ({ config }) => {
     ...config,
     extra: {
       ...(config.extra ?? {}),
+      analyticsEnabled: process.env.ANALYTICS_ENABLED === "true",
       subscriptionsEnabled: process.env.SUBSCRIPTIONS_ENABLED === "true",
       supabaseUrl: process.env.SUPABASE_URL ?? "",
       supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY ?? "",

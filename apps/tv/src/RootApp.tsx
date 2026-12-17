@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { analytics, analyticsAvailable } from "./analytics";
+import { AnalyticsConsent } from "./analytics/Consent";
 import { StatusBar } from "expo-status-bar";
 import { BackHandler, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
@@ -86,6 +88,7 @@ export default function RootApp() {
         return true;
       }
       if (phase === "Playing") {
+        analytics.action("player.exit");
         moveTaskToBack();
         return true;
       }
@@ -116,8 +119,12 @@ export default function RootApp() {
   const mustChoose = parent.catalogOnly && parent.catalogAvailable && !session.showSettings &&
     session.snapshot.phase === "AwaitingConfirmation" && entries.length === 0;
   const showChoose = session.contentRoute === "choose" || mustChoose;
+  const sharing = analyticsAvailable ? (
+    <AnalyticsConsent kv={session.kv} pinOwner={parent.analyticsPinOwner} />
+  ) : null;
   const settings = (
     <ParentSettingsScreen
+      sharing={sharing}
       snapshot={parent.catalogOnly && session.basicPolicy
         ? { ...session.snapshot, policy: session.basicPolicy }
         : session.snapshot}
@@ -176,6 +183,7 @@ export default function RootApp() {
     screenKey = "wizard-timer";
     screen = (
       <TimerSetupScreen
+        sharing={sharing}
         onSave={session.completeSetup}
         catalogOnly={parent.catalogOnly}
         phoneUrl={session.phoneUrl}
@@ -194,6 +202,7 @@ export default function RootApp() {
         nextTitle={entries[0]?.title ?? null}
         nextThumbnailUrl={entries[0]?.thumbnailUrl ?? null}
         onContinue={() => {
+          analytics.action("ready.continue");
           void playback.continueWatching();
         }}
         onOpenSettings={parent.openSettings}
@@ -221,7 +230,8 @@ export default function RootApp() {
           channels={playback.ui.channels}
           channelEntryId={playback.ui.channelEntryId}
           resumeSeconds={playback.ui.resumeSeconds}
-          onTuneChannel={(entryId) => {
+          onTuneChannel={(entryId, direction) => {
+            analytics.action(direction === 1 ? "player.next" : direction === -1 ? "player.previous" : "player.tune");
             void playback.tuneChannel(entryId);
           }}
           onOpenSettings={parent.openSettings}

@@ -220,6 +220,7 @@ export function useParentFlow(session: SessionApi) {
   }
 
   return {
+    analyticsPinOwner: catalogOnly ? parentId ?? null : null,
     panel, panelKey: screenRoute, catalogOnly, catalogAvailable, premium,
     loading: subscriptionsEnabled && subscription.loading && fresh,
     canBack: Boolean(route), back, openSettings,

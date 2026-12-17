@@ -1,6 +1,7 @@
 import type { AllowlistKind } from "@littleplay/core";
 
 export type PresetItem = {
+  collection: "stories" | "field_trips";
   id: string;
   kind: AllowlistKind;
   title: string;
@@ -24,6 +25,7 @@ export const PRESET_PLAYLISTS: readonly PresetItem[] = [
   {
     id: "HiSU1iisbHA",
     kind: "Video",
+    collection: "stories",
     title: "Little Bear Full Episodes",
     description: "5-hour Little Bear marathon",
     thumbnailUrl: "https://i.ytimg.com/vi/HiSU1iisbHA/hqdefault.jpg",
@@ -33,6 +35,7 @@ export const PRESET_PLAYLISTS: readonly PresetItem[] = [
   {
     id: "lBZ-CjqYJCo",
     kind: "Video",
+    collection: "stories",
     title: "Daniel Tiger",
     description: "Favorite season 1 episodes",
     thumbnailUrl: "https://i.ytimg.com/vi/lBZ-CjqYJCo/hqdefault.jpg",
@@ -42,6 +45,7 @@ export const PRESET_PLAYLISTS: readonly PresetItem[] = [
   {
     id: "AGEqfVxlc20",
     kind: "Video",
+    collection: "stories",
     title: "Thomas & Friends",
     description: "Favorite Thomas & Friends adventures",
     thumbnailUrl: "https://i.ytimg.com/vi/AGEqfVxlc20/hqdefault.jpg",
@@ -51,6 +55,7 @@ export const PRESET_PLAYLISTS: readonly PresetItem[] = [
   {
     id: "8KtnrtHRiCg",
     kind: "Video",
+    collection: "field_trips",
     title: "Kids Field Trips",
     description: "More than an hour of field trips",
     thumbnailUrl: "https://i.ytimg.com/vi/8KtnrtHRiCg/hqdefault.jpg",
@@ -60,6 +65,7 @@ export const PRESET_PLAYLISTS: readonly PresetItem[] = [
   {
     id: "4T0H4_y1mqc",
     kind: "Video",
+    collection: "field_trips",
     title: "Caitie's Classroom Field Trips",
     description: "More than an hour of field trips",
     thumbnailUrl: "https://i.ytimg.com/vi/4T0H4_y1mqc/hqdefault.jpg",

@@ -40,7 +40,7 @@ export function channelsFromEntries(
 export function channelDeltaForTvEvent(event: {
   eventType?: string | null;
   eventKeyAction?: number | null;
-}): number {
+}): -1 | 0 | 1 {
   if (event.eventKeyAction != null && event.eventKeyAction !== 1) return 0;
   if (event.eventType === "right" || event.eventType === "channelUp") return 1;
   if (event.eventType === "left" || event.eventType === "channelDown") return -1;

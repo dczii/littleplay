@@ -22,6 +22,7 @@ import { colors, useLayout } from "../../theme/tokens";
 import { duration, EASE_OUT, popScaleFrom } from "../../theme/motion";
 import { usePressScale } from "../motion/usePressScale";
 import type { AllowlistRepository } from "../../data/allowlistRepo";
+import { analytics } from "../../analytics";
 import { PRESET_PLAYLISTS } from "../../content/presetPlaylists";
 import { filterPresetEntries, presetEntry } from "../../subscriptions/catalog";
 import type { ShowCard } from "../../phone/linkHandler";
@@ -206,6 +207,7 @@ export function ChooseContentScreen({
     const preset = PRESET_PLAYLISTS.find((p) => p.id === id);
     if (!preset) return;
 
+    analytics.action(selected.has(id) ? "content.remove" : "content.add");
     setSelected((prev) => {
       const next = new Map(prev);
       if (next.has(id)) {
@@ -223,6 +225,7 @@ export function ChooseContentScreen({
       togglePreset(card.id);
       return;
     }
+    analytics.action(manual.has(card.id) ? "content.remove" : "content.add");
     setManual((prev) => {
       const next = new Map(prev);
       if (next.has(card.id)) {
@@ -244,6 +247,7 @@ export function ChooseContentScreen({
   }
 
   function removeManual(id: string) {
+    analytics.action("content.remove");
     setManual((prev) => {
       const next = new Map(prev);
       next.delete(id);
@@ -341,6 +345,7 @@ export function ChooseContentScreen({
           label={managing ? "Save changes" : "Save playlists"}
           disabled={saveDisabled || !catalogAvailable}
           onPress={() => {
+            const before = analytics.enabled ? new Set(allowlist.list().map(e => e.id)) : null;
             if (catalogOnly) {
               // Apply the parent's edits without replacing hidden or concurrently added phone entries.
               for (const id of initialIds.current) {
@@ -359,7 +364,14 @@ export function ChooseContentScreen({
                 if (!initialManualIds.current.has(id)) allowlist.upsert(entry);
               }
             }
-            onSaved(allowlist.list());
+            const saved = allowlist.list();
+            if (before) for (const entry of saved) {
+              if (before.has(entry.id)) continue;
+              const preset = PRESET_PLAYLISTS.find(p => p.id === entry.id);
+              analytics.record({ kind: "content_added", source: preset ? "built_in" : "manual",
+                collection: preset?.collection ?? "other" });
+            }
+            onSaved(saved);
           }}
         />
       </View>

@@ -5,6 +5,7 @@ import { QuietLink } from "../components/TvButton";
 import { colors, useLayout } from "../../theme/tokens";
 
 type Props = {
+  purpose?: string;
   mode: "create" | "unlock";
   onSubmit: (pin: string) => Promise<string | null>;
   onBack?: () => void;
@@ -17,7 +18,7 @@ export function SubscriptionPinScreen(props: Props) {
   return <PinEntry key={props.mode} {...props} />;
 }
 
-function PinEntry({mode, onSubmit, onBack, onRecover}: Props) {
+function PinEntry({purpose, mode, onSubmit, onBack, onRecover}: Props) {
   const { width, compact, s } = useLayout();
   const [pin, setPin] = useState("");
   const [firstPin, setFirstPin] = useState<string | null>(null);
@@ -68,7 +69,7 @@ function PinEntry({mode, onSubmit, onBack, onRecover}: Props) {
   }
 
   const title = mode === "unlock" ? "Enter parent PIN" : firstPin ? "Confirm your PIN" : "Create a parent PIN";
-  const subtitle = mode === "unlock"
+  const subtitle = purpose ? `Enter four digits for ${purpose} on this device.` : mode === "unlock"
     ? "Enter four digits to open Parent Settings."
     : firstPin ? "Enter the same four digits again." : "Choose four digits for Parent Settings on this device.";
   const keySize = Math.max(44, s(108));

@@ -61,6 +61,7 @@ export type PhoneSignIn = {
 };
 
 export type LinkHandlerDeps = {
+  added?: (collection: "stories" | "field_trips" | "other") => void;
   signIn?: PhoneSignIn | null;
   phoneBackupEnabled?: boolean;
   now: number;
@@ -164,6 +165,7 @@ export async function handleLinkRequest(
       if (existing) return json(200, { link: toView(existing) });
       const entry = presetEntry(preset, deps.now);
       repo.upsert(entry);
+      deps.added?.(preset.collection);
       return json(201, { link: toView(entry) }, true);
     }
     return json(405, { error: "Method not allowed" });
@@ -478,5 +480,6 @@ async function addLink(
     lastProbedWallMs: null,
   };
   repo.upsert(entry);
+  deps.added?.("other");
   return json(201, { link: toView(entry) }, true);
 }

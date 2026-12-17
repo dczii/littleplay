@@ -1,13 +1,25 @@
 # LittlePlay
 
-A parent-configured YouTube timer for Android TV. A parent sets a PIN, watch
-and rest durations, and an allowlist. A child watches curated YouTube inside
-this app for a bounded window, then sits on a rest screen until **Continue
-watching**.
+LittlePlay is a YouTube timer for Android TV, phones, and tablets. A parent
+chooses shows and sets watch and break durations. When the watch timer
+ends, LittlePlay pauses viewing until the break finishes and the viewer
+selects **Continue watching**.
 
 The timer is enforced only inside this app. It cannot prevent viewing in the
 official YouTube app or protect against uninstalling the app, clearing its
 data, or changing the device clock.
+
+## Version 1.2.23 (Android version code 31)
+
+This release adds an optional analytics pilot. **Usage sharing is off by
+default.** Pilot builds offer a PIN-protected opt-in during timer setup and
+in Parent Settings. Sharing includes counts of timer choices, button
+presses, broad content categories added, and foreground timer usage.
+Foreground minutes can include pauses. The reports exclude individual
+video IDs and viewing histories.
+
+- [Privacy policy](PRIVACY.md) covers the data collected and how to stop sharing.
+- [Reporting setup](supabase/analytics/README.md) covers Supabase, Metabase, and the 30-day Space report.
 
 ## Delivery track
 
@@ -18,6 +30,7 @@ Kotlin Compose rewrite in parallel against the same `applicationId`.
 - [Architecture](docs/ARCHITECTURE.md) — Expo TV module map and `RN-D*` locks
 - [React Native plan](docs/REACT_NATIVE_PLAN.md) — five steps
 - [Subscription implementation plan](docs/SUBSCRIPTIONS_PLAN.md) — proposed parent sign-in, trial, billing and screen flows. Rollout is disabled.
+- [Analytics implementation plan](docs/ANALYTICS_PLAN.md) — [Supabase and Metabase pilot](supabase/analytics/README.md). Collection is disabled by default.
 - [Step plans](docs/react-native/) — stack, timer, YouTube, player, verify
 - [Product law](docs/youtube-timer/) — `YT-D1`–`YT-D29` (Kotlin guts are not this track)
 
@@ -48,6 +61,23 @@ allowlist model (Node only). `apps/tv` supplies `device-time`,
 phase-driven D-pad shell. Copy `apps/tv/.env.example` → `.env` for API
 keys. Expo SDK 57 wants Node 22 (see `.nvmrc`). Assemble needs JDK 17 and
 an Android SDK; hardware OAuth / player verification is Step 5.
+
+### Android production bundle
+
+Run these commands from the repository root with Node 22 and an authenticated
+EAS CLI. Update the version in both `apps/tv/app.json` and `apps/tv/package.json`
+and increment `android.versionCode` in the Expo config for each release.
+
+```sh
+pnpm --filter tv typecheck
+pnpm test
+cd apps/tv
+eas build --platform android --profile production
+```
+
+The production profile builds a signed Android App Bundle for TV and touch
+devices. Google Play submission is a separate step. Update the public
+`app_release` version code only after the release is available on Google Play.
 
 ## Debugging the TV (wireless adb)
 

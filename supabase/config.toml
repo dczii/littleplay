@@ -16,3 +16,7 @@ verify_jwt = false
 verify_jwt = false
 [functions.delete-account]
 verify_jwt = false
+
+# Signed-out clients send only opt-in counters. Disabled by default in the handler.
+[functions.analytics-ingest]
+verify_jwt = false

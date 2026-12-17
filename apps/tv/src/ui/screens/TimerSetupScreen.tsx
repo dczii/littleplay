@@ -1,3 +1,5 @@
+import { DEFAULT_POLICY, MS_PER_MINUTE } from "@littleplay/core";
+import { analytics } from "../../analytics";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
@@ -7,6 +9,7 @@ import { ScreenHeader, ScreenShell } from "../components/ScreenChrome";
 import { colors, useLayout } from "../../theme/tokens";
 
 type Props = {
+  sharing?: React.ReactNode;
   onSave: (watchMin: number, restMin: number) => string | null;
   phoneUrl: string | null;
   phoneLinkOffline: boolean;
@@ -14,14 +17,15 @@ type Props = {
 };
 
 export function TimerSetupScreen({
+  sharing,
   onSave,
   phoneUrl,
   phoneLinkOffline,
   catalogOnly = false,
 }: Props) {
   const { s, compact } = useLayout();
-  const [watchMin, setWatchMin] = useState(15);
-  const [restMin, setRestMin] = useState(30);
+  const [watchMin, setWatchMin] = useState(DEFAULT_POLICY.watchDurationMs / MS_PER_MINUTE);
+  const [restMin, setRestMin] = useState(DEFAULT_POLICY.restDurationMs / MS_PER_MINUTE);
   const [error, setError] = useState<string | null>(null);
   const wifiHint = phoneLinkOffline
     ? "Connect to Wi‑Fi"
@@ -45,7 +49,10 @@ export function TimerSetupScreen({
           max={60}
           step={1}
           focusedCard
-          onChange={setWatchMin}
+          onChange={next => {
+            analytics.action(next > watchMin ? "setup.increase" : "setup.decrease");
+            setWatchMin(next);
+          }}
         />
         <DurationStepper
           label="Break time"
@@ -54,7 +61,10 @@ export function TimerSetupScreen({
           min={1}
           max={180}
           step={1}
-          onChange={setRestMin}
+          onChange={next => {
+            analytics.action(next > restMin ? "setup.increase" : "setup.decrease");
+            setRestMin(next);
+          }}
         />
       </View>
       <View
@@ -120,6 +130,7 @@ export function TimerSetupScreen({
         </View>
       )}
       <View style={[styles.footer, { paddingTop: s(16) }]}>
+        {sharing}
         {error ? (
           <Text style={[styles.error, { fontSize: s(18) }]}>{error}</Text>
         ) : (
@@ -128,6 +139,7 @@ export function TimerSetupScreen({
         <TvButton
           label={catalogOnly ? "Choose shows" : "Save timers"}
           onPress={() => {
+            analytics.action("setup.save");
             const err = onSave(watchMin, restMin);
             if (err) setError(err);
           }}
@@ -179,6 +191,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    flexWrap: "wrap",
     flexShrink: 0,
     marginTop: "auto",
   },

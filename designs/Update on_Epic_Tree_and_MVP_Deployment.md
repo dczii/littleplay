@@ -1,0 +1,8 @@
+0:00 Hi all, uhm, just to give an update, uhm, we have now finished, almost finished the Epic Tree, so, uhm, actually this is now Merge.
+0:16 Uhm, the designs are already here, and we have the shell, and the other designs, this is using Pendev, but I've only done this because, for demo purposes, so, uhm, but we can also connect this to Figma, which is mostly common use, and then, uh, we have others, uh, other designs here that the AI have
+0:46 connected, and then, uh, uhm, you can see here in the terminal, uhm, I've used Claude to do, uh, to actually start the EPIC-IV just right now, so it's still processing, uhm, while doing that, uhm let's see, so yeah, this is the shell, I think the tokens have something, yeah, there are other designs here
+1:14 that needs specification, so, uhm, all the foundations are already there, uh, the infrastructure is already there, it's already set up, and yeah, we are now doing Epic 4, and we will need to update probably later on once most of these are done.
+1:36 So, hopefully we can finish it, uhm, within this weekend, but yeah, as you can see, all of these are done by AI, I'm just mostly prompting it, but basically architecting it, uhm, uhm, there are numerous times that I need to interject and to make decisions, like, for example, uh, I need to close this
+1:59 story because this is, uhm, designed for front screens, within which I don't see we can do it right now, uh, we can do that on further analysis or further enhancements.
+2:13 And, yeah, this is the MVP screen that was done. Uhm, yeah, so there's already, this is already deployed on Vercel.
+2:22 Uh, this is also connected. The true super base, which is the backend for this one. And, yeah, while doing this, uhm, I'll give you guys update again.

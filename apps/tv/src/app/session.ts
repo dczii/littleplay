@@ -1,3 +1,4 @@
+import { analytics, analyticsAvailable } from "../analytics";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 import {
@@ -170,12 +171,14 @@ export function useAppSession(): SessionApi {
     const persist = shouldPersistTick(event, session.firstTickDone);
     session.firstTickDone = true;
     applyEvent(event, persist);
+    if (event.snapshot.phase !== "Playing") analytics.finish(now.elapsedRealtimeMs);
   }, [applyEvent]);
 
   useEffect(() => {
     try {
       const session = createSession();
       sessionRef.current = session;
+      analytics.init(session.kv, analyticsAvailable);
       setShowTour(session.showTour);
       const now = deviceTime();
       const event = session.engine.tick(now);
@@ -214,6 +217,8 @@ export function useAppSession(): SessionApi {
               entryId: event.entryId,
             },
             {
+              added: collection => analytics.record({ kind: "content_added", collection,
+                source: collection === "other" ? "manual" : "built_in" }),
               signIn: phoneSignIn.current,
               phoneBackupEnabled,
               now: Date.now(), lookup: lookupOEmbed, catalog: createPhoneCatalog(),
@@ -248,6 +253,11 @@ export function useAppSession(): SessionApi {
                 changePolicyRef.current(watchMin, restMin),
             },
           );
+          if (result.status < 300 && event.method !== "GET") {
+            if (event.route === "add" || event.route === "presets") analytics.action("content.add", "phone_link");
+            if (event.route === "remove") analytics.action("content.remove", "phone_link");
+            if (event.route === "now") analytics.action("player.tune", "phone_link");
+          }
           respondPhoneLink(event.id, result.status, result.body);
           if (result.changed) {
             setAllowlistEntries(session.allowlist.list());
@@ -284,6 +294,7 @@ export function useAppSession(): SessionApi {
     const appSub = AppState.addEventListener(
       "change",
       (next: AppStateStatus) => {
+        if (analytics.enabled) analytics.foreground(next === "active", deviceTime().elapsedRealtimeMs);
         if (next === "active") {
           onResume();
           publishPhoneLink();
@@ -324,6 +335,7 @@ export function useAppSession(): SessionApi {
         setBasicPolicy(result.event.snapshot.policy);
       }
       applyEvent(result.event, true);
+      analytics.record({ kind: "timer_saved", stage: "setup", watch: watchMin, rest: restMin });
       return null;
     },
     [applyEvent],
@@ -353,25 +365,37 @@ export function useAppSession(): SessionApi {
       return result.error.kind;
     }
     applyEvent(result.event, true);
+    const policy = result.event.snapshot.policy;
+    analytics.start(policy.watchDurationMs / 60000, policy.restDurationMs / 60000, now.elapsedRealtimeMs);
     return null;
   }, [applyEvent]);
 
   const changePolicy = useCallback(
-    (watchMin: number, restMin: number) => {
+    (watchMin: number, restMin: number, origin: "local" | "phone" | "restore" = "local") => {
       const session = sessionRef.current;
       if (!session) return "Not ready";
+      const enrolled = subscriptionsEnabled && !!session.kv.get(enrollmentKey);
+      const now = deviceTime();
+      const current = session.engine.snapshot(now).policy;
+      const previous = enrolled ? readLocal<TimerPolicy>(session.kv, basicPolicyKey) ?? current : current;
+      const delta = watchMin * 60000 - previous.watchDurationMs || restMin * 60000 - previous.restDurationMs;
+      if (origin === "local" && delta) analytics.action(delta > 0 ? "settings.increase" : "settings.decrease");
+      if (origin === "phone") analytics.action("settings.save", "phone_link");
+      const saved = () => {
+        if (origin !== "restore" && delta) analytics.record({ kind: "timer_saved", stage: "edit", watch: watchMin, rest: restMin });
+        return null;
+      };
       const policy = {
         watchDurationMs: watchMin * 60_000,
         restDurationMs: restMin * 60_000,
       };
-      const now = deviceTime();
-      if (subscriptionsEnabled && session.kv.get(enrollmentKey)) {
+      if (enrolled) {
         if (session.engine.snapshot(now).phase === "Setup") return "Finish timer setup first.";
         const error = validatePolicy(policy);
         if (error) return `Invalid ${error.field}`;
         session.kv.set(basicPolicyKey, JSON.stringify(policy));
         setBasicPolicy(policy);
-        return null;
+        return saved();
       }
       const result = session.engine.changePolicy(policy, now);
       if (result.kind === "Rejected") {
@@ -380,11 +404,11 @@ export function useAppSession(): SessionApi {
           : result.error.kind;
       }
       applyEvent(result.event, true);
-      return null;
+      return saved();
     },
     [applyEvent],
   );
-  changePolicyRef.current = changePolicy;
+  changePolicyRef.current = (watch, rest) => changePolicy(watch, rest, "phone");
 
   const configured = snapshot != null && snapshot.phase !== "Setup";
   const watch = Math.round((snapshot?.policy.watchDurationMs ?? 0) / 60_000);
@@ -405,7 +429,7 @@ export function useAppSession(): SessionApi {
     };
   }, []);
   const applyTimes = useCallback<BackupAccess["applyTimes"]>(
-    ({ watch, rest }) => changePolicy(watch, rest), [changePolicy]);
+    ({ watch, rest }) => changePolicy(watch, rest, "restore"), [changePolicy]);
   const applyShows = useCallback<BackupAccess["applyShows"]>((shows) => {
     const session = sessionRef.current;
     if (!session) return;
@@ -420,9 +444,11 @@ export function useAppSession(): SessionApi {
   const resetCycle = useCallback(() => {
     const session = sessionRef.current;
     if (!session) return "Not ready";
-    const result = session.engine.resetCycle(deviceTime());
+    const now = deviceTime();
+    const result = session.engine.resetCycle(now);
     if (result.kind === "Rejected") return result.error.kind;
     applyEvent(result.event, true);
+    analytics.finish(now.elapsedRealtimeMs, true);
     return null;
   }, [applyEvent]);
 

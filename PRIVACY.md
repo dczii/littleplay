@@ -54,6 +54,24 @@ LittlePlay does not sell or rent personal information and contains no
 developer-operated analytics or advertising SDK. Google and YouTube process
 data used for sign-in, billing, YouTube connection, catalog, and playback.
 
+## Optional usage sharing in pilot builds
+
+Usage sharing is off by default. Where offered, a parent can enable it on
+this device in timer setup or Parent Settings. The app sends counts of
+button actions, broad categories of shows added, saved timer lengths and
+foreground timer use to Supabase. Counts include activity during child use.
+They exclude video identifiers, titles, PINs, account IDs and device IDs.
+The service receives network information such as an IP address when the
+device connects. LittlePlay uses these counts to improve controls, timer
+defaults and show selection.
+
+The device queues counts for up to seven UTC days of uploads. Supabase
+keeps random batch receipts for 14 days to prevent duplicate counting
+and daily totals for 90 days. The team uses Metabase to review grouped
+totals. Sharing is independent of sign-in. Choose **Usage sharing on →
+Stop sharing** to clear unsent counts and stop future uploads. Counts
+already combined with other devices cannot be removed individually.
+
 ## Security and retention
 
 Google OAuth tokens are stored using Android secure storage. Other app

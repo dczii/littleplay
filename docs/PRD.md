@@ -255,7 +255,7 @@ gone.
 - **Clock:** Elapsed watch time uses a monotonic clock while the boot is
   unchanged. Reboot recovery may use wall clock. Clock rollback after
   reboot is a residual risk, not a fail.
-- **Privacy:** No analytics. OAuth scope is `youtube.readonly` only.
+- **Privacy:** Production analytics remain off. The [optional usage pilot](ANALYTICS_PLAN.md) requires parent opt-in and separate release review. OAuth scope is `youtube.readonly` only.
 - **Network:** Playback needs network. Offline-after-provision is **not**
   a requirement (that belonged to the downloaded-media product).
 

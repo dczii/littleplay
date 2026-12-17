@@ -23,6 +23,7 @@ const PRIVACY_POLICY_URL =
   "https://github.com/dczii/90s-tv/blob/main/PRIVACY.md";
 
 type Props = {
+  sharing?: ReactNode;
   snapshot: TimerSnapshot;
   allowlistCount: number;
   onChangePolicy: (watchMin: number, restMin: number) => string | null;
@@ -57,6 +58,7 @@ export function ParentSettingsScreen(props: Props) {
 }
 
 function TvParentSettings({
+  sharing,
   snapshot,
   allowlistCount,
   onChangePolicy,
@@ -93,7 +95,7 @@ function TvParentSettings({
   return (
     <ScreenShell accessibilityLabel="Parent settings">
       <ScreenHeader section="Settings" title="Parent settings" />
-      <MaybeScroll compact={compact}>
+      <MaybeScroll compact={compact || !!sharing}>
       <View
         style={[
           styles.columns,
@@ -331,6 +333,7 @@ function TvParentSettings({
           />
           {onRoutines ? <TvButton label="Weekly routines" variant="secondary" stretch onPress={onRoutines} /> : null}
           {onAccount ? <TvButton label={accountLabel} variant="secondary" stretch onPress={onAccount} /> : null}
+          {sharing}
           <TvButton label="Done" variant="secondary" stretch onPress={onClose} />
           {error ? (
             <Text style={[styles.error, { fontSize: s(16) }]}>{error}</Text>
@@ -481,6 +484,7 @@ const styles = StyleSheet.create({
 });
 
 function TouchParentSettings({
+  sharing,
   snapshot,
   allowlistCount,
   onChangePolicy,
@@ -570,6 +574,7 @@ function TouchParentSettings({
         </View>
         <View style={touch.footer}>
           <Text style={touch.detail}>{ENFORCEMENT_NOTE}</Text>
+          {sharing}
           <View style={touch.footerRow}>
             <TouchButton label="Privacy policy" role="link" onPress={() => {
               void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {

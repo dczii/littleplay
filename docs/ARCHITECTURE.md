@@ -273,7 +273,7 @@ Hilt does not apply.
 **Network** — `fetch` in JS. Unauthenticated Data API calls add
 `X-Android-Package` and `X-Android-Cert` from `android-identity` (Step 3).
 
-**Observability** — no analytics (PRD non-goal).
+**Observability** — the disabled [analytics pilot](../supabase/analytics/README.md) batches opt-in counters in SQLite for a Supabase Edge Function. Metabase reads restricted views. The core timer stays independent.
 
 ---
 

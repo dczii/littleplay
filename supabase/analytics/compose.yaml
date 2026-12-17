@@ -1,0 +1,59 @@
+name: littleplay-metabase
+x-postgres: &postgres
+  image: postgres@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h localhost -U postgres"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+services:
+  metadata:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: metabase
+      POSTGRES_USER: metabase
+      POSTGRES_PASSWORD: ${METADATA_PASSWORD:?}
+    volumes:
+      - metadata:/var/lib/postgresql/data
+  sample:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: littleplay
+      POSTGRES_PASSWORD: ${SAMPLE_PASSWORD:?}
+      READER_PASSWORD: ${READER_PASSWORD:?}
+    volumes:
+      - sample:/var/lib/postgresql/data
+      - ./sample-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ../migrations/20261217065809_analytics.sql:/docker-entrypoint-initdb.d/02-analytics.sql:ro
+      - ./sample.sql:/docker-entrypoint-initdb.d/03-data.sql:ro
+      - ../migrations/20261217065834_space_snapshot.sql:/docker-entrypoint-initdb.d/05-snapshot.sql:ro
+      - ./sample-reader.sql:/docker-entrypoint-initdb.d/04-reader.sql:ro
+  metabase:
+    image: metabase/metabase@sha256:2b831a247088e69134069729a6a0d22cce4ccda3611b68d891072a47d7ee392a
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      metadata:
+        condition: service_healthy
+      sample:
+        condition: service_healthy
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_HOST: metadata
+      MB_DB_PORT: 5432
+      MB_DB_DBNAME: metabase
+      MB_DB_USER: metabase
+      MB_DB_PASS: ${METADATA_PASSWORD:?}
+      MB_ENCRYPTION_SECRET_KEY: ${ENCRYPTION_SECRET:?}
+      MB_SESSION_SECRET_KEY: ${SESSION_SECRET:?}
+      MB_ANON_TRACKING_ENABLED: "false"
+      MB_CHECK_FOR_UPDATES: "false"
+      MB_LOAD_SAMPLE_CONTENT: "false"
+      MB_ENABLE_PUBLIC_SHARING: "false"
+      MB_ENABLE_EMBEDDING: "false"
+      MB_SITE_URL: http://127.0.0.1:3000
+volumes:
+  metadata:
+  sample:

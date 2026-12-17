@@ -86,3 +86,7 @@ YouTube tokens, phone-link token, countdown state, playback position, volume.
 On a standalone dashboard install, also run
 `migrations/20261214000000_settings_backup.sql`. It only adds columns and can be
 run more than once.
+
+## Analytics
+
+See the [disabled analytics pilot](analytics/README.md) for setup, verification and rollback.

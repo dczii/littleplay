@@ -323,7 +323,7 @@ type PlayingProps = {
   channels: readonly PlaybackChannel[];
   channelEntryId: string | null;
   resumeSeconds: number;
-  onTuneChannel: (entryId: string) => void;
+  onTuneChannel: (entryId: string, direction?: -1 | 1) => void;
   onOpenSettings: () => void;
   settingsOpen: boolean;
   onHoldPosition: (seconds: number) => void;
@@ -704,7 +704,7 @@ export function PlayingShell({
     // Apply before the next render so a quick opposite press does not
     // step from the channel we just left.
     activeRef.current = next.entryId;
-    tuneRef.current(next.entryId);
+    tuneRef.current(next.entryId, delta);
   }, []);
   useTVEventHandler(onTvEvent);
 
@@ -714,7 +714,7 @@ export function PlayingShell({
     const next = stepChannel(list, activeRef.current, delta);
     if (!next || next.entryId === activeRef.current) return;
     activeRef.current = next.entryId;
-    tuneRef.current(next.entryId);
+    tuneRef.current(next.entryId, delta);
   }, []);
 
   const selectChannel = useCallback((entryId: string) => {
