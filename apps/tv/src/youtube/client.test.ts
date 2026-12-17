@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { isRegionBlocked, listMyPlaylists, searchShows } from "./client";
+import { decodeHtmlEntities, isRegionBlocked, listMyPlaylists, searchShows } from "./client";
 
 vi.mock("android-identity", () => ({
   androidPackageName: () => "com.littleplay.tv",
@@ -27,6 +27,14 @@ describe("isRegionBlocked", () => {
   it("skips only when YouTube allows the video nowhere", () => {
     expect(isRegionBlocked({ allowed: [] })).toBe(true);
     expect(isRegionBlocked({ allowed: ["US"] })).toBe(false);
+  });
+});
+
+describe("decodeHtmlEntities", () => {
+  it("decodes the escapes YouTube search puts in titles", () => {
+    expect(decodeHtmlEntities("Peppa Pig &amp; Baby Evie&#39;s FIRST &quot;Christmas&quot; &#x1F384;"))
+      .toBe("Peppa Pig & Baby Evie's FIRST \"Christmas\" 🎄");
+    expect(decodeHtmlEntities("Tom & Jerry &bogus; &#0;")).toBe("Tom & Jerry &bogus; &#0;");
   });
 });
 

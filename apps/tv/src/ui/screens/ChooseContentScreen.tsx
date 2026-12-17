@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,6 +16,7 @@ import Animated, {
 } from "react-native-reanimated";
 import type { AllowlistEntry } from "@littleplay/core";
 import { TvButton } from "../components/TvButton";
+import { YoutubeSearch } from "../components/YoutubeSearch";
 import { ScreenHeader, ScreenShell } from "../components/ScreenChrome";
 import { colors, useLayout } from "../../theme/tokens";
 import { duration, EASE_OUT, popScaleFrom } from "../../theme/motion";
@@ -22,6 +24,11 @@ import { usePressScale } from "../motion/usePressScale";
 import type { AllowlistRepository } from "../../data/allowlistRepo";
 import { PRESET_PLAYLISTS } from "../../content/presetPlaylists";
 import { filterPresetEntries, presetEntry } from "../../subscriptions/catalog";
+import type { ShowCard } from "../../phone/linkHandler";
+
+function changedFrom(now: Map<string, unknown>, before: Set<string>): boolean {
+  return now.size !== before.size || [...now.keys()].some((id) => !before.has(id));
+}
 
 function posterUrl(url: string): string {
   return url.replace("/hqdefault.jpg", "/mqdefault.jpg");
@@ -171,7 +178,7 @@ export function ChooseContentScreen({
   catalogAvailable = true,
   mode = "wizard",
 }: Props) {
-  const { s, compact } = useLayout();
+  const { s } = useLayout();
   const [selected, setSelected] = useState<Map<string, AllowlistEntry>>(
     () => {
       const entries = allowlist.list();
@@ -182,6 +189,17 @@ export function ChooseContentScreen({
     },
   );
   const initialIds = useRef(new Set(selected.keys()));
+  // YouTube links added by search or the phone page. Edits wait for Save, like the shows above.
+  const [manual, setManual] = useState<Map<string, AllowlistEntry>>(() =>
+    new Map(catalogOnly ? [] : allowlist
+      .list()
+      .filter((entry) => entry.source !== "Catalog")
+      .map((entry) => [entry.id, entry])),
+  );
+  const initialManualIds = useRef(new Set(manual.keys()));
+  const touch = !Platform.isTV;
+  // The TV adds links from the QR page; phones and tablets search here.
+  const searchable = touch && !catalogOnly;
 
   function togglePreset(id: string) {
     if (!catalogAvailable) return;
@@ -199,15 +217,46 @@ export function ChooseContentScreen({
     });
   }
 
+  function toggleCard(card: ShowCard) {
+    // A search can surface a built-in show; keep it a catalog pick.
+    if (PRESET_PLAYLISTS.some((preset) => preset.id === card.id)) {
+      togglePreset(card.id);
+      return;
+    }
+    setManual((prev) => {
+      const next = new Map(prev);
+      if (next.has(card.id)) {
+        next.delete(card.id);
+        return next;
+      }
+      next.set(card.id, {
+        id: card.id,
+        kind: card.kind,
+        title: card.title.trim() || card.id,
+        thumbnailUrl: card.thumbnailUrl,
+        embeddable: null,
+        source: "ManualUrl",
+        addedAtWallMs: Date.now(),
+        lastProbedWallMs: null,
+      });
+      return next;
+    });
+  }
+
+  function removeManual(id: string) {
+    setManual((prev) => {
+      const next = new Map(prev);
+      next.delete(id);
+      return next;
+    });
+  }
+
   const managing = mode === "manage";
   const hasChanges =
-    selected.size !== initialIds.current.size ||
-    [...selected.keys()].some((id) => !initialIds.current.has(id));
-  const manualCount = catalogOnly ? 0 : allowlist
-    .list()
-    .filter((entry) => entry.source !== "Catalog").length;
+    changedFrom(selected, initialIds.current) ||
+    changedFrom(manual, initialManualIds.current);
   const saveDisabled =
-    selected.size + manualCount === 0 || (managing && !hasChanges);
+    selected.size + manual.size === 0 || (managing && !hasChanges);
 
   return (
     <ScreenShell
@@ -220,7 +269,9 @@ export function ChooseContentScreen({
           !catalogAvailable
             ? "Your free trial has ended. Choose a plan to keep watching."
             : managing
-            ? compact
+            ? searchable
+              ? "Search YouTube or tap a built-in show, then save your changes."
+              : touch
               ? "Tap a show to add or remove it, then save your changes."
               : "Press OK to add or remove shows, then save your changes."
             : catalogOnly ? "Pick one or more built-in shows." : "Pick one or more shows. No YouTube sign-in needed."
@@ -229,13 +280,23 @@ export function ChooseContentScreen({
       {/* Android's ScrollView scrolls the focused card into view on D-pad moves. */}
       <ScrollView
         style={[styles.gridScroll, { marginTop: s(16) }]}
-        contentContainerStyle={[
-          styles.grid,
-          { gap: s(16), paddingBottom: s(8) },
-        ]}
+        contentContainerStyle={{ gap: s(16), paddingBottom: s(8) }}
         fadingEdgeLength={s(48)}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
+        {searchable ? (
+          <YoutubeSearch
+            picks={[...manual.values()]}
+            isAdded={(id) => selected.has(id) || manual.has(id)}
+            onToggle={toggleCard}
+            onRemove={removeManual}
+          />
+        ) : null}
+        {searchable && catalogAvailable ? (
+          <Text accessibilityRole="header" style={styles.touchHeading}>Built-in shows</Text>
+        ) : null}
+        <View style={[styles.grid, { gap: s(16) }]}>
         {(catalogAvailable ? PRESET_PLAYLISTS : []).map((item, index) => (
           <PlaylistCard
             key={item.id}
@@ -244,10 +305,11 @@ export function ChooseContentScreen({
             thumbnailUrl={item.thumbnailUrl}
             checked={selected.has(item.id)}
             onPress={() => togglePreset(item.id)}
-            preferFocus={index === 0}
+            preferFocus={index === 0 && !searchable}
             s={s}
           />
         ))}
+        </View>
       </ScrollView>
       <View style={[styles.footer, { gap: s(16), paddingTop: s(12) }]}>
         <View style={[styles.footerMeta, { gap: s(20) }]}>
@@ -256,9 +318,11 @@ export function ChooseContentScreen({
           ) : null}
           <View style={styles.selectionSummary}>
             <Text style={[styles.count, { fontSize: s(22) }]}>
-              {catalogAvailable
-                ? `${selected.size} of ${PRESET_PLAYLISTS.length} shows selected`
-                : "Free-trial access ended"}
+              {!catalogAvailable
+                ? "Free-trial access ended"
+                : searchable
+                ? `${selected.size} built-in · ${manual.size} from YouTube`
+                : `${selected.size} of ${PRESET_PLAYLISTS.length} shows selected`}
             </Text>
             {managing ? (
               <Text
@@ -287,6 +351,13 @@ export function ChooseContentScreen({
               }
             } else {
               allowlist.replaceSource("Catalog", [...selected.values()]);
+              // Diff, not replace, so links the phone page added meanwhile stay.
+              for (const id of initialManualIds.current) {
+                if (!manual.has(id)) allowlist.remove(id);
+              }
+              for (const [id, entry] of manual) {
+                if (!initialManualIds.current.has(id)) allowlist.upsert(entry);
+              }
             }
             onSaved(allowlist.list());
           }}
@@ -328,6 +399,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  touchHeading: { color: colors.offWhite, fontSize: 17, fontWeight: "700" },
   cardTitle: { color: colors.offWhite, fontWeight: "700" },
   cardSub: { color: colors.muted, fontWeight: "500" },
   footer: {

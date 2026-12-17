@@ -15,6 +15,7 @@ import QRCode from "react-native-qrcode-svg";
 import { ENFORCEMENT_NOTE, type TimerSnapshot } from "@littleplay/core";
 import { DurationStepper } from "../components/DurationStepper";
 import { TvButton } from "../components/TvButton";
+import { TouchButton } from "../components/TouchButton";
 import { ScreenHeader, ScreenShell } from "../components/ScreenChrome";
 import { colors, useLayout } from "../../theme/tokens";
 
@@ -607,28 +608,6 @@ function TouchDuration({ label, value, max, color, onChange }: {
   );
 }
 
-function TouchButton({ label, text = label, primary, disabled, role = "button", onPress }: {
-  label: string;
-  text?: string;
-  primary?: boolean;
-  disabled?: boolean;
-  role?: "button" | "link";
-  onPress: () => void;
-}) {
-  return (
-    <Pressable accessibilityRole={role} accessibilityLabel={label}
-      accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-      android_ripple={{ color: primary ? colors.coralDark : colors.white20 }}
-      style={({ pressed, focused }) => [
-        touch.button, primary && touch.primary, focused && touch.focused,
-        disabled && touch.disabled, pressed && touch.pressed,
-      ]}>
-      <Text style={[touch.buttonText, text !== label && touch.stepText,
-        primary && touch.primaryText]}>{text}</Text>
-    </Pressable>
-  );
-}
-
 const touch = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.navy },
   header: {
@@ -656,18 +635,6 @@ const touch = StyleSheet.create({
   durationCopy: { flexGrow: 1, flexShrink: 1 },
   durationValue: { color: colors.offWhite, fontSize: 22, fontWeight: "700", fontVariant: ["tabular-nums"] },
   steps: { flexDirection: "row", gap: 8 },
-  button: {
-    minHeight: 48, minWidth: 48, paddingHorizontal: 12, paddingVertical: 6,
-    alignItems: "center", justifyContent: "center", backgroundColor: colors.panel2,
-    borderRadius: 12, borderWidth: 1, borderColor: colors.white20, overflow: "hidden",
-  },
-  primary: { backgroundColor: colors.coral, borderColor: colors.coral },
-  primaryText: { color: colors.navy },
-  focused: { borderColor: colors.offWhite },
-  disabled: { opacity: 0.45 },
-  pressed: { opacity: 0.8 },
-  buttonText: { color: colors.offWhite, fontSize: 15, fontWeight: "700", textAlign: "center" },
-  stepText: { fontSize: 22 },
   qrRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   qr: { backgroundColor: colors.offWhite, borderRadius: 8, overflow: "hidden" },
   qrHint: { flex: 1 },

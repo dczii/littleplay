@@ -341,6 +341,64 @@ function cardFromChoice(
   };
 }
 
+export type FindShowsResult = {
+  status: number;
+  payload: { cards?: ShowCard[]; nextPageToken?: string | null; error?: string };
+};
+
+/**
+ * Search text, a pasted video or playlist link, or a channel link → show cards.
+ * The phone page reaches this over HTTP; touch devices call it directly.
+ */
+export async function findShowCards(
+  text: string,
+  pageToken: string | null,
+  deps: Pick<LinkHandlerDeps, "catalog" | "catalogOnly">,
+): Promise<FindShowsResult> {
+  const result = (status: number, payload: FindShowsResult["payload"]) => ({ status, payload });
+  const classified = classifyYoutubeInput(text);
+  if (classified.kind === "error") return result(400, { error: classified.message });
+  if (!deps.catalog) {
+    return result(503, { error: "The TV could not reach YouTube." });
+  }
+
+  try {
+    if (classified.kind === "search") {
+      const found = await deps.catalog.search(classified.query, pageToken);
+      const cards = Array.isArray(found) ? found : found.cards;
+      const nextPageToken = Array.isArray(found) ? null : found.nextPageToken;
+      if (cards.length === 0 && !pageToken) {
+        return result(200, { cards: [], nextPageToken: null, error: "No shows found." });
+      }
+      return result(200, { cards, nextPageToken });
+    }
+    if (classified.kind === "channel") {
+      const card = await deps.catalog.channelUploads(classified);
+      if (!card) {
+        return result(404, {
+          error: "That channel could not be added. Paste a video or playlist from it.",
+        });
+      }
+      return result(200, { cards: [card] });
+    }
+    const cards: ShowCard[] = [];
+    for (const choice of classified.choices) {
+      if (deps.catalogOnly?.()) {
+        return result(403, { error: "Choose a show from the built-in catalog." });
+      }
+      const meta =
+        choice.kind === "Video"
+          ? await deps.catalog.video(choice.id)
+          : await deps.catalog.playlist(choice.id);
+      cards.push(cardFromChoice(choice.id, choice.kind, meta));
+    }
+    return result(200, { cards });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not reach YouTube.";
+    return result(502, { error: message });
+  }
+}
+
 async function findShows(
   rawBody: string,
   deps: LinkHandlerDeps,
@@ -357,46 +415,8 @@ async function findShows(
   } catch {
     return json(400, { error: "Paste a YouTube link or type a show name." });
   }
-
-  const classified = classifyYoutubeInput(text);
-  if (classified.kind === "error") return json(400, { error: classified.message });
-  if (!deps.catalog) {
-    return json(503, { error: "The TV could not reach YouTube." });
-  }
-
-  try {
-    if (classified.kind === "search") {
-      const found = await deps.catalog.search(classified.query, pageToken);
-      const cards = Array.isArray(found) ? found : found.cards;
-      const nextPageToken = Array.isArray(found) ? null : found.nextPageToken;
-      if (cards.length === 0 && !pageToken) {
-        return json(200, { cards: [], nextPageToken: null, error: "No shows found." });
-      }
-      return json(200, { cards, nextPageToken });
-    }
-    if (classified.kind === "channel") {
-      const card = await deps.catalog.channelUploads(classified);
-      if (!card) {
-        return json(404, {
-          error: "That channel could not be added. Paste a video or playlist from it.",
-        });
-      }
-      return json(200, { cards: [card] });
-    }
-    const cards: ShowCard[] = [];
-    for (const choice of classified.choices) {
-      if (deps.catalogOnly?.()) return restricted();
-      const meta =
-        choice.kind === "Video"
-          ? await deps.catalog.video(choice.id)
-          : await deps.catalog.playlist(choice.id);
-      cards.push(cardFromChoice(choice.id, choice.kind, meta));
-    }
-    return json(200, { cards });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Could not reach YouTube.";
-    return json(502, { error: message });
-  }
+  const found = await findShowCards(text, pageToken, deps);
+  return json(found.status, found.payload);
 }
 
 async function libraryShows(deps: LinkHandlerDeps): Promise<LinkHandlerResult> {

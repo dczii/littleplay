@@ -175,6 +175,23 @@ function isHttpResponse(res: Response | YoutubeApiError): res is Response {
   );
 }
 
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0",
+};
+
+/** search.list returns HTML-escaped titles ("Peppa &amp; George"); other endpoints do not. */
+export function decodeHtmlEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, code: string) => {
+    if (code[0] !== "#") return NAMED_ENTITIES[code.toLowerCase()] ?? match;
+    const point = code[1] === "x" || code[1] === "X"
+      ? parseInt(code.slice(2), 16)
+      : parseInt(code.slice(1), 10);
+    return Number.isFinite(point) && point > 0 && point <= 0x10ffff
+      ? String.fromCodePoint(point)
+      : match;
+  });
+}
+
 function thumbFromSnippet(snippet: Record<string, unknown>): string | null {
   const thumbs = snippet.thumbnails as
     | Record<string, { url?: string }>
@@ -422,7 +439,7 @@ export async function searchShows(
     hits.push({
       id,
       kind: playlistId ? "Playlist" : "Video",
-      title: String(item.snippet.title ?? id),
+      title: decodeHtmlEntities(String(item.snippet.title ?? id)),
       thumbnailUrl: thumbFromSnippet(item.snippet),
     });
   }

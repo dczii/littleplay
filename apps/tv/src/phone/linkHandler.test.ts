@@ -4,6 +4,7 @@ import { AllowlistRepository, migrateAllowlistTables } from "../data/allowlistRe
 import { createAllowlistMemorySql } from "../data/memoryAllowlistSql";
 import { PRESET_PLAYLISTS } from "../content/presetPlaylists";
 import {
+  findShowCards,
   handleLinkRequest,
   handlePhoneRequest,
   phoneChannelId,
@@ -18,6 +19,34 @@ function repo(): AllowlistRepository {
 }
 
 const now = 1_700_000_000_000;
+
+describe("findShowCards", () => {
+  const card = (id: string) => ({
+    id, kind: "Video" as const, title: id, thumbnailUrl: null, url: "", detail: null,
+  });
+  const catalog = (search: () => Promise<{ cards: ReturnType<typeof card>[]; nextPageToken: string | null }>) => ({
+    video: async () => null,
+    playlist: async () => null,
+    channelUploads: async () => null,
+    search,
+    library: async () => ({ connected: false, cards: [] }),
+  });
+
+  it("returns typed search cards with the next page token for touch devices", async () => {
+    const found = await findShowCards("little bear", null, {
+      catalog: catalog(async () => ({ cards: [card("a"), card("b")], nextPageToken: "next" })),
+    });
+    expect(found).toEqual({ status: 200, payload: { cards: [card("a"), card("b")], nextPageToken: "next" } });
+  });
+
+  it("explains an empty first page and a missing catalog", async () => {
+    const empty = await findShowCards("zzz", null, {
+      catalog: catalog(async () => ({ cards: [], nextPageToken: null })),
+    });
+    expect(empty.payload.error).toBe("No shows found.");
+    expect((await findShowCards("little bear", null, {})).status).toBe(503);
+  });
+});
 
 describe("handleLinkRequest", () => {
   it("looks up a shared playlist link before anything is saved", async () => {
