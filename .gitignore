@@ -37,3 +37,7 @@ apps/tv/android/
 apps/tv/ios/
 apps/tv/.expo/
 expo-env.d.ts
+
+# Supabase CLI local state
+supabase/.branches/
+supabase/.temp/
