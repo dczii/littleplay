@@ -105,13 +105,16 @@ pnpm --filter tv release:internal
 ```
 
 The [Expo workflow](apps/tv/.eas/workflows/play-internal.yml) builds a signed
-Android App Bundle for TV and touch devices. On success it submits that exact
-build to the Google Play internal testing track using the `play-internal`
-profile. Each release needs a new version code. It does not update the public
-release or the closed testing track.
+Android App Bundle for TV and touch devices with the `touch-tour-store`
+profile, so phones and tablets keep the interactive tour. On success it
+submits that exact build to the Google Play internal testing track using the
+`play-internal` profile. Each release needs a new version code. It does not
+update the public release or the closed testing track.
 
-For a build without submission, run `eas build -p android --profile production`
-from `apps/tv`. To submit an existing build or retry only the submission, run
+For a build without submission, run
+`eas build -p android --profile touch-tour-store` from `apps/tv`. The
+`production` build profile turns the interactive tour off on phones and
+tablets. To submit an existing build or retry only the submission, run
 `eas submit -p android --profile play-internal --id <build-id>` there.
 The original `production` submission profile still creates an internal draft.
 TVs cannot ask Google Play for updates. Instead, a daily backend job copies the

@@ -6,7 +6,7 @@ jobs:
     type: build
     params:
       platform: android
-      profile: production
+      profile: touch-tour-store
 
   submit_internal:
     name: Release to internal testers
