@@ -48,6 +48,7 @@ type Props = PressableProps & {
   variant?: "primary" | "secondary" | "destructive";
   stretch?: boolean;
   size?: "regular" | "large";
+  minTouchSize?: number;
 };
 
 export function TvButton({
@@ -56,6 +57,7 @@ export function TvButton({
   disabled,
   stretch,
   size = "regular",
+  minTouchSize = 0,
   onPressIn,
   onPressOut,
   ...rest
@@ -86,7 +88,7 @@ export function TvButton({
       style={({ focused, pressed }) => [
         styles.base,
         {
-          minHeight: s(large ? 104 : 76),
+          minHeight: Math.max(minTouchSize, s(large ? 104 : 76)),
           minWidth: s(large ? 460 : 280),
           paddingVertical: s(18),
           paddingHorizontal: s(28),
@@ -108,7 +110,7 @@ export function TvButton({
           <Text
             style={[
               styles.label,
-              { color: labelColor, fontSize: s(large ? 36 : 26), flexShrink: 1 },
+              { color: labelColor, fontSize: Math.max(minTouchSize ? 14 : 0, s(large ? 36 : 26)), flexShrink: 1 },
             ]}
             numberOfLines={1}
           >

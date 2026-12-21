@@ -27,6 +27,7 @@ export type PlayerSessionApi = {
   requestAttach: () => void;
   loadVideo: (videoId: string, startSeconds?: number) => Promise<void>;
   currentTime: () => Promise<number>;
+  exitFullscreen: () => Promise<boolean>;
   pause: () => Promise<void>;
   play: () => Promise<void>;
   onNativeEvent: (event: NativeSyntheticEvent<PlayerEventPayload>) => void;
@@ -77,6 +78,11 @@ export function usePlayerSession(): PlayerSessionApi {
     if (gen != null) expectedGenerationRef.current = gen;
     const start = Number.isFinite(startSeconds) && startSeconds > 0 ? startSeconds : 0;
     await ref.loadVideo(videoId, start);
+  }, []);
+
+  const exitFullscreen = useCallback(async () => {
+    try { return await nativeRef.current?.exitFullscreen() ?? false; }
+    catch { return false; }
   }, []);
 
   const pause = useCallback(async () => {
@@ -172,6 +178,7 @@ export function usePlayerSession(): PlayerSessionApi {
     requestAttach,
     loadVideo,
     currentTime,
+    exitFullscreen,
     pause,
     play,
     onNativeEvent,

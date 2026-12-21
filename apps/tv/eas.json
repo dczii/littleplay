@@ -4,6 +4,18 @@
     "appVersionSource": "local"
   },
   "build": {
+    "touch-tour-preview": {
+      "extends": "production",
+      "distribution": "internal",
+      "environment": "production",
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_TV": "1", "EXPO_PUBLIC_TOUCH_TOUR_ENABLED": "1" }
+    },
+    "touch-tour-store": {
+      "extends": "production",
+      "environment": "production",
+      "env": { "EXPO_TV": "1", "EXPO_PUBLIC_TOUCH_TOUR_ENABLED": "1" }
+    },
     "production": {
       "distribution": "store",
       "android": {

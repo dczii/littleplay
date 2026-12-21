@@ -5,7 +5,14 @@ const reply = (status: number) => new Response(null, { status });
 let minute = -1;
 let requests = 0;
 Deno.serve(async (request) => {
-  if (Deno.env.get("ANALYTICS_INGEST_ENABLED") !== "true") return reply(410);
+  const url = Deno.env.get("SUPABASE_URL");
+  const flag = Deno.env.get("ANALYTICS_INGEST_ENABLED");
+  const enabled = flag === undefined ? url === "https://makgzskniglyqephoexg.supabase.co" : flag === "true";
+  if (!enabled) return reply(410);
+  // Signed-out installs use the project publishable key. This is not user authentication.
+  const key = request.headers.get("apikey");
+  const keys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}");
+  if (!key || !Object.values(keys).includes(key)) return reply(401);
   if (request.method !== "POST" || !request.body) return reply(405);
   const current = Math.floor(Date.now() / 60000);
   if (minute !== current) {
@@ -28,7 +35,6 @@ Deno.serve(async (request) => {
   }
   if (!validBatch(batch, Date.now())) return reply(400);
   const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const url = Deno.env.get("SUPABASE_URL");
   if (!secret || !url) return reply(503);
   try {
     const response = await fetch(url + "/rest/v1/rpc/ingest_analytics", {

@@ -7,6 +7,7 @@ import { DurationStepper } from "../components/DurationStepper";
 import { TvButton } from "../components/TvButton";
 import { ScreenHeader, ScreenShell } from "../components/ScreenChrome";
 import { colors, useLayout } from "../../theme/tokens";
+import { SetupSpotlight } from "../tour/SetupSpotlight";
 
 type Props = {
   sharing?: React.ReactNode;
@@ -14,6 +15,7 @@ type Props = {
   phoneUrl: string | null;
   phoneLinkOffline: boolean;
   catalogOnly?: boolean;
+  tour?: { step: number; onPrevious: () => void; onNext: () => void; onSkip: () => void };
 };
 
 export function TimerSetupScreen({
@@ -22,6 +24,7 @@ export function TimerSetupScreen({
   phoneUrl,
   phoneLinkOffline,
   catalogOnly = false,
+  tour,
 }: Props) {
   const { s, compact } = useLayout();
   const [watchMin, setWatchMin] = useState(DEFAULT_POLICY.watchDurationMs / MS_PER_MINUTE);
@@ -32,6 +35,51 @@ export function TimerSetupScreen({
     : catalogOnly
       ? "Scan on the same Wi‑Fi to choose built-in shows."
       : "Same Wi‑Fi. Scan from another device to add or remove YouTube links.";
+  const watch = (
+    <DurationStepper
+      label="Watch time"
+      touchTour={Boolean(tour)}
+      tone="watch"
+      valueMinutes={watchMin}
+      min={1}
+      max={60}
+      step={1}
+      focusedCard
+      onChange={next => {
+        analytics.action(next > watchMin ? "setup.increase" : "setup.decrease");
+        setWatchMin(next);
+      }}
+    />
+  );
+  const rest = (
+    <DurationStepper
+      label="Break time"
+      touchTour={Boolean(tour)}
+      tone="break"
+      valueMinutes={restMin}
+      min={1}
+      max={180}
+      step={1}
+      onChange={next => {
+        analytics.action(next > restMin ? "setup.increase" : "setup.decrease");
+        setRestMin(next);
+      }}
+    />
+  );
+  const save = (
+    <TvButton
+      minTouchSize={tour ? 48 : 0}
+      stretch={Boolean(tour)}
+      label={catalogOnly ? "Choose shows" : "Save timers"}
+      onPress={() => {
+        analytics.action("setup.save");
+        const err = onSave(watchMin, restMin);
+        if (err) setError(err);
+      }}
+      {...({ hasTVPreferredFocus: true } as object)}
+    />
+  );
+  const errorLabel = error ? <Text style={styles.error}>{error}</Text> : null;
   const region = (
     <>
       <View
@@ -41,31 +89,8 @@ export function TimerSetupScreen({
           { gap: s(24) },
         ]}
       >
-        <DurationStepper
-          label="Watch time"
-          tone="watch"
-          valueMinutes={watchMin}
-          min={1}
-          max={60}
-          step={1}
-          focusedCard
-          onChange={next => {
-            analytics.action(next > watchMin ? "setup.increase" : "setup.decrease");
-            setWatchMin(next);
-          }}
-        />
-        <DurationStepper
-          label="Break time"
-          tone="break"
-          valueMinutes={restMin}
-          min={1}
-          max={180}
-          step={1}
-          onChange={next => {
-            analytics.action(next > restMin ? "setup.increase" : "setup.decrease");
-            setRestMin(next);
-          }}
-        />
+        {watch}
+        {rest}
       </View>
       <View
         style={[
@@ -98,6 +123,17 @@ export function TimerSetupScreen({
       </View>
     </>
   );
+
+  if (tour) {
+    return (
+      <ScreenShell accessibilityLabel="Timer setup">
+        <View style={styles.tourHeader} importantForAccessibility="no-hide-descendants">
+          <ScreenHeader section="Parent setup" title="Set a healthy rhythm" />
+        </View>
+        <SetupSpotlight {...tour} watch={watch} rest={rest} save={save} error={errorLabel} />
+      </ScreenShell>
+    );
+  }
 
   return (
     <ScreenShell accessibilityLabel="Timer setup">
@@ -136,21 +172,14 @@ export function TimerSetupScreen({
         ) : (
           <View />
         )}
-        <TvButton
-          label={catalogOnly ? "Choose shows" : "Save timers"}
-          onPress={() => {
-            analytics.action("setup.save");
-            const err = onSave(watchMin, restMin);
-            if (err) setError(err);
-          }}
-          {...({ hasTVPreferredFocus: true } as object)}
-        />
+        {save}
       </View>
     </ScreenShell>
   );
 }
 
 const styles = StyleSheet.create({
+  tourHeader: { opacity: 0.45 },
   scroll: { flex: 1, minHeight: 0 },
   body: {
     flexGrow: 1,

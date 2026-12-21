@@ -23,9 +23,10 @@ deno check --no-config supabase/functions/*/index.ts
 | Edge secret | Value |
 | --- | --- |
 | `LITTLEPLAY_GOOGLE_TV_CLIENT_ID`, `LITTLEPLAY_GOOGLE_TV_CLIENT_SECRET` | The Google OAuth client for TVs and Limited Input devices used for parent sign-in. |
-| `LITTLEPLAY_PLAY_SERVICE_ACCOUNT_JSON` | Google service account JSON with Android Publisher API enabled and Play Console permissions to verify and acknowledge purchases for Little Play. |
+| `LITTLEPLAY_PLAY_SERVICE_ACCOUNT_JSON` | Google service account JSON with Android Publisher API enabled and Play Console permissions to verify and acknowledge purchases for Little Play and to view its releases. |
 | `LITTLEPLAY_PUBSUB_AUDIENCE` | The exact audience configured on the authenticated Pub/Sub push subscription, typically the full HTTPS URL of `play-notifications`. |
 | `LITTLEPLAY_PUBSUB_EMAIL` | The Google service account email selected as the push authentication identity. |
+| `LITTLEPLAY_RELEASE_SYNC_SECRET` | A random secret that the daily job sends to `play-release-sync`. Store the same value in Vault as described in [Update prompt](#update-prompt). |
 
 Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to the function runtime. Configure credentials through the project dashboard or CLI secret store. Use secret values only in the designated project.
 
@@ -53,14 +54,47 @@ Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROL
 
 Phones and tablets ask Google Play for updates, so they need no setup. Google
 does not support in-app updates on Android TV, so TVs compare their version code
-with `public.app_release`. After a release is fully live on Play, run:
+with `public.app_release`.
 
-```sql
-update public.app_release set version_code = 28 where only_row;
+Every day at 02:23 UTC, pg_cron calls `play-release-sync`. It reads the
+production track from Google Play and sets `app_release` to the highest version
+code in a completed release. Staged rollouts, halted releases and testing
+tracks are ignored. TVs are prompted only once Play offers the version to every
+device. If a release is halted, the row goes back to the previous version.
+
+One-time setup:
+
+1. In Play Console → Users and permissions, give the service account in
+   `LITTLEPLAY_PLAY_SERVICE_ACCOUNT_JSON` access to view this app's releases.
+   The function reports "Google Play refused access" until Play allows it.
+2. Generate a random secret, for example with `openssl rand -hex 32`, and set it
+   as the Edge secret `LITTLEPLAY_RELEASE_SYNC_SECRET`.
+3. Store the project URL and the same secret in Vault from the SQL editor:
+
+   ```sql
+   select vault.create_secret('https://<project-ref>.supabase.co', 'littleplay_project_url');
+   select vault.create_secret('<the same secret>', 'littleplay_release_sync_secret');
+   ```
+
+4. Deploy the function and apply the migration that schedules it:
+
+   ```sh
+   supabase functions deploy play-release-sync
+   supabase db push
+   ```
+
+A TV can take up to a day to see a new release. To sync immediately, for
+example after promoting a release, call the function:
+
+```sh
+curl -X POST https://<project-ref>.supabase.co/functions/v1/play-release-sync \
+  -H "Authorization: Bearer $LITTLEPLAY_RELEASE_SYNC_SECRET"
 ```
 
-Use the new version code. Raising it earlier prompts TVs to install a version
-Play does not offer them yet.
+It returns `{"versionCode": 31}` with the value it stored. It returns `null` if
+no release is complete yet, and then leaves the row unchanged. Past runs are in
+`cron.job_run_details`, and their responses are in `net._http_response`.
+A manual `update public.app_release` is overwritten by the next run.
 
 ## Optional settings backup in basic builds
 
@@ -89,4 +123,4 @@ run more than once.
 
 ## Analytics
 
-See the [disabled analytics pilot](analytics/README.md) for setup, verification and rollback.
+See the [opt-in analytics pilot](analytics/README.md) for setup, verification and rollback.

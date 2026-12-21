@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { decodeHtmlEntities, isRegionBlocked, listMyPlaylists, searchShows } from "./client";
+import { decodeHtmlEntities, fetchVideoMetadata, isRegionBlocked, listMyPlaylists, searchShows } from "./client";
 
 vi.mock("android-identity", () => ({
   androidPackageName: () => "com.littleplay.tv",
@@ -57,6 +57,7 @@ describe("searchShows", () => {
     });
     const parsed = new URL(url);
     expect(parsed.searchParams.get("maxResults")).toBe("20");
+    expect(parsed.searchParams.get("safeSearch")).toBe("strict");
     expect(parsed.searchParams.get("pageToken")).toBeNull();
     expect(page).toEqual({
       hits: [
@@ -126,5 +127,27 @@ describe("Data API client", () => {
     expect(calls).toBe(1);
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ kind: "AuthExpired" });
+  });
+});
+
+
+describe("Made for Kids status", () => {
+  it("preserves true, false, and unknown rather than treating missing status as false", async () => {
+    const result = await fetchVideoMetadata(["kids", "general", "unknown", "missing"], { type: "apiKey" }, "key", {
+      fetchImpl: async (input) => {
+        expect(new URL(String(input)).searchParams.get("part")).toContain("status");
+        return jsonResponse(200, { items: [
+          { id: "kids", status: { madeForKids: true } },
+          { id: "general", status: { madeForKids: false } },
+          { id: "unknown", status: {} },
+        ] });
+      },
+    });
+    expect(result).toMatchObject([
+      { id: "kids", madeForKids: true, missing: false },
+      { id: "general", madeForKids: false, missing: false },
+      { id: "unknown", madeForKids: null, missing: false },
+      { id: "missing", madeForKids: null, missing: true },
+    ]);
   });
 });

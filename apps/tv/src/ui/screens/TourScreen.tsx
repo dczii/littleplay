@@ -73,15 +73,15 @@ export function TourScreen({ step, onStep, onDismiss, catalogOnly }: Props) {
     {
       title: "Choose what plays",
       body: catalogOnly
-        ? "After setting the timers, pick shows from the built-in collection. Only the shows you choose will play."
+        ? "After setting the timers, pick shows from the built-in collection. Choose the shows you want to start with."
         : Platform.isTV
           ? "Scan the code on the timer setup screen with a phone on the same Wi-Fi to add YouTube links. You can also add shows in Parent settings."
-          : "After saving your timers, open Parent settings and select Add a channel to choose what your child can watch.",
+          : "After saving your timers, open Parent settings and select Add a channel to choose the videos to start with.",
       color: colors.coral,
     },
     {
       title: "Take a break",
-      body: "When watch time runs out, LittlePlay stops the video and counts down the break. Select Continue watching when you’re ready to start again.",
+      body: "When watch time runs out, LittlePlay stops the video and counts down the break. Select Continue watching, then use the YouTube play button when you’re ready.",
       color: colors.green,
     },
   ];

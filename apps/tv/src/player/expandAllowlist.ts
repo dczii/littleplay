@@ -98,8 +98,8 @@ export async function expandAndPickNext(
     const chunk = toProbe.slice(i, i + 50);
     const meta = await fetchVideoMetadata(chunk, auth, apiKey, opts);
     if (!(meta instanceof Array)) {
-      // Soft: allow playback with unprobed ids when API is blocked.
-      break;
+      // Fail closed: child-facing playback requires a current Made for Kids lookup.
+      return { status: "error", error: meta };
     }
     for (const m of meta) {
       const probe: VideoProbe = {
@@ -113,7 +113,8 @@ export async function expandAndPickNext(
         missing: m.missing,
       };
       const outcome = classifyVideoProbe(probe);
-      if (outcome.kind === "definitive") {
+      // Privacy Enhanced Mode is used for every verified video. Unknown status cannot play.
+      if (outcome.kind === "definitive" || m.madeForKids === null) {
         definitiveSkipIds.add(m.id);
       }
     }

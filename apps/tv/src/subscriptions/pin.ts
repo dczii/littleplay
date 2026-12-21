@@ -14,6 +14,8 @@ type StoredPin = {
   lockout: PinLockout;
 };
 
+export const LOCAL_PARENT_PIN_OWNER = "local-parent";
+
 const pinKey = (userId: string) => `parent.pin.${userId}`;
 const pending = new Map<string, symbol>();
 const retryMessage = "A PIN check is in progress. Try again in a moment.";

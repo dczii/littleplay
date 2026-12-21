@@ -2,43 +2,42 @@
 
 ## Short description
 
-Parent-selected YouTube on phone, tablet, and TV with simple watch and break timers.
+Parent-selected YouTube videos with watch and break timers for families.
 
 ## Full description
 
-LittlePlay gives families a calmer way to watch YouTube on an Android
-phone, tablet, or TV.
-
-Parents choose the videos and playlists available in the app, set a watch
-window and a break window, and then hand the device over. When watch time
-ends, playback stops and LittlePlay shows a break timer. Starting another
-watch window always requires an explicit Continue watching action.
+LittlePlay helps parents set a watch-and-break routine on Android phones,
+tablets and TV. Choose videos and playlists, set watch and break durations,
+and decide when to start the next watch window.
 
 Features:
 
-- Parent-selected YouTube videos and playlists
-- Simple watch and break timers
-- Optional read-only YouTube connection
-- Manual YouTube links without connecting an account
-- Remote controls on TV, touch controls on phones and tablets
-- Settings and credentials stored locally on the device
-- No LittlePlay account and no developer-operated analytics
+- Parent-selected starting videos and playlists
+- Custom watch and break durations
+- Standard YouTube player controls and explicit playback
+- Remote navigation on TV and touch controls on phones and tablets
+- Optional parent settings backup with Google sign-in, where available
+- Optional usage sharing for app actions and timer use, off by default
 
-LittlePlay limits viewing only inside LittlePlay. It cannot block the
-official YouTube app, prevent uninstalling the app, or stop someone from
-clearing app data or changing the device clock.
+LittlePlay's timer works only inside the app. YouTube player controls,
+related videos and links may allow other content or external playback.
+LittlePlay cannot limit viewing outside the app, prevent uninstalling,
+or control all content or advertising. Adult supervision is recommended.
 
-YouTube playback requires an internet connection. YouTube and the YouTube
-logo are trademarks of Google LLC.
+YouTube playback requires internet access and current content availability.
+YouTube is a trademark of Google LLC. LittlePlay is not affiliated with YouTube.
 
-## Release notes — 1.2.9 (17)
+## Release notes — compliance build (pending validation)
 
-The first screen sets watch and break time and shows a QR code for adding shows from a phone.
+Adds parent acceptance of the terms and privacy policy, restores standard
+YouTube controls, and improves video metadata checks. The timer and channel
+controls appear outside the video.
 
-## Listing addition for the subscription release
+## Play Console fields
 
-LittlePlay offers optional paid weekday and weekend routines. Start a
-seven-day trial with a parent Google account. The trial ends automatically.
-The seven-day prepaid pass ends after seven days. The three-month and annual
-plans renew through Google Play until canceled. Google Play displays the
-total price and renewal terms before purchase.
+- Privacy policy: https://github.com/dczii/90s-tv/blob/main/PRIVACY.md
+- Terms of use: https://github.com/dczii/90s-tv/blob/main/TERMS.md
+- Contact email: dczii@live.com
+
+Verify that these URLs are public and current before submitting. The account
+deletion URL must point to the deployed HTTPS deletion page, not this repository.

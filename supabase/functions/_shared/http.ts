@@ -14,6 +14,15 @@ export function bearer(request: Request): string {
   return match[1];
 }
 
+/** Compares a caller's secret without stopping at the first different character. */
+export function sameSecret(given: string, expected: string): boolean {
+  const a = new TextEncoder().encode(given);
+  const b = new TextEncoder().encode(expected);
+  let difference = a.length ^ b.length;
+  for (let i = 0; i < b.length; i++) difference |= (a[i] ?? 0) ^ b[i];
+  return difference === 0 && b.length > 0;
+}
+
 export async function body(request: Request): Promise<Record<string, unknown>> {
   try {
     const text = await request.text();

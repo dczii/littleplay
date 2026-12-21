@@ -170,7 +170,9 @@ export function resumeInChannel(
     );
     if (stayed) return stayed;
   }
-  const firstId = expanded[0]?.entryId;
-  if (!firstId) return null;
-  return nextInChannel(expanded, firstId, null, definitiveSkipIds, false);
+  for (const entryId of new Set(expanded.map((item) => item.entryId))) {
+    const item = nextInChannel(expanded, entryId, null, definitiveSkipIds, false);
+    if (item) return item;
+  }
+  return null;
 }

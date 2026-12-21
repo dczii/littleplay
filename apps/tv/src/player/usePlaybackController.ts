@@ -69,6 +69,7 @@ export function usePlaybackController(opts: {
 }): {
   ui: PlaybackUi;
   continueWatching: () => Promise<void>;
+  nextVideo: () => Promise<void>;
   flashInfo: () => void;
   tuneChannel: (entryId: string) => Promise<void>;
   /** Live dial id, including a tune that has not re-rendered yet. */
@@ -87,6 +88,8 @@ export function usePlaybackController(opts: {
   const [channelEntryId, setChannelEntryId] = useState<string | null>(null);
   const infoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevPhase = useRef<TimerPhase | undefined>(undefined);
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
   const restoredRef = useRef(false);
   const opRef = useRef(0);
   const [resumeSeconds, setResumeSeconds] = useState(0);
@@ -97,6 +100,12 @@ export function usePlaybackController(opts: {
   const liveRef = useRef<LiveSpot | null>(null);
   const tuneChain = useRef(Promise.resolve());
   const channels = useMemo(() => channelsFromEntries(entries), [entries]);
+
+  // A playlist edit makes the last Continue verdict stale; let the parent try again.
+  useEffect(() => {
+    setNoPlayableOnConfirm(false);
+    setContinueError(null);
+  }, [entries]);
 
   // Spots outlive the process, so a break across a restart still resumes.
   useEffect(() => {
@@ -155,7 +164,7 @@ export function usePlaybackController(opts: {
   );
 
   const skipToNext = useCallback(async () => {
-    if (!kv) return;
+    if (!kv || phaseRef.current !== "Playing") return;
     const op = ++opRef.current;
     const cfg = youtubeConfig();
     const auth = catalogAuth();
@@ -189,10 +198,8 @@ export function usePlaybackController(opts: {
 
   useEffect(() => {
     player.setEventHandler((event: PlayerSessionEvent) => {
-      if (event.kind === "ended") {
-        void skipToNext();
-        return;
-      }
+      // Keep YouTube’s standard end screen visible; changing video is explicit.
+      if (event.kind === "ended") return;
       if (
         event.kind === "error" &&
         SKIP_IFRAME_ERROR_CODES.has(event.code)
@@ -208,6 +215,7 @@ export function usePlaybackController(opts: {
     const prev = prevPhase.current;
     prevPhase.current = phase;
     if (prev === "Playing" && phase !== "Playing") {
+      opRef.current++;
       liveRef.current = null;
       void player.detachAndDestroy();
       setVideoId(null);
@@ -296,12 +304,12 @@ export function usePlaybackController(opts: {
   const tuneChannel = useCallback(
     (entryId: string) => {
       const job = tuneChain.current.catch(() => undefined).then(async () => {
-        if (!kv || entryId === channelRef.current) return;
+        if (!kv || phaseRef.current !== "Playing" || entryId === channelRef.current) return;
         const leavingId = channelRef.current;
         const leavingVideo = videoIdRef.current;
         const seconds =
           leavingId && leavingVideo ? await player.currentTime() : 0;
-        if (entryId === channelRef.current) return;
+        if (phaseRef.current !== "Playing" || entryId === channelRef.current) return;
         if (leavingId && leavingVideo && seconds >= 1) {
           spotsRef.current.set(leavingId, { videoId: leavingVideo, seconds });
         }
@@ -344,7 +352,7 @@ export function usePlaybackController(opts: {
   );
 
   const continueWatching = useCallback(async () => {
-    if (!kv) return;
+    if (!kv || phaseRef.current !== "AwaitingConfirmation") return;
     setContinueBusy(true);
     setContinueError(null);
     setNoPlayableOnConfirm(false);
@@ -412,6 +420,7 @@ export function usePlaybackController(opts: {
       resumeSeconds,
     },
     continueWatching,
+    nextVideo: skipToNext,
     flashInfo,
     tuneChannel,
     currentChannelId,

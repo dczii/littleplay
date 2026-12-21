@@ -3,7 +3,7 @@
     "name": "LittlePlay",
     "slug": "littleplay",
     "owner": "personal-dczii",
-    "version": "1.2.23",
+    "version": "1.2.25",
     "orientation": "landscape",
     "icon": "./assets/tv-icon.png",
     "userInterfaceStyle": "dark",
@@ -12,7 +12,7 @@
     ],
     "android": {
       "package": "com.littleplay.tv",
-      "versionCode": 31,
+      "versionCode": 33,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
@@ -47,7 +47,11 @@
         "expo-build-properties",
         {
           "android": {
-            "minSdkVersion": 24
+            "minSdkVersion": 24,
+            "targetSdkVersion": 36,
+            "compileSdkVersion": 36,
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
           }
         }
       ],

@@ -12,6 +12,7 @@ const batch = { version: 1, id: crypto.randomUUID(), rows: [row] };
 Deno.test("limits the public contract to approved dimensions", () => {
   const metrics = [
     row.metric,
+    { kind: "action", action: "player.select_little_bear", input: "phone_link" },
     { kind: "action", action: "ready.continue", input: "touch" },
     { kind: "window_started", watch: 1, rest: 180 },
     { kind: "window_summary", outcome: "expired", watch: 1 },
@@ -29,6 +30,7 @@ Deno.test("limits the public contract to approved dimensions", () => {
       { day: "2026-12-18" },
       { day: "2026-12-10" },
       { count: 0 },
+      { metric: { kind: "action", action: "player.select_arbitrary", input: "remote" } },
       { count: 1.2 },
       { seconds: 4 },
       { metric: { ...row.metric, videoId: "x" } },

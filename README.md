@@ -7,7 +7,30 @@ selects **Continue watching**.
 
 The timer is enforced only inside this app. It cannot prevent viewing in the
 official YouTube app or protect against uninstalling the app, clearing its
-data, or changing the device clock.
+data, or changing the device clock. Standard YouTube controls and links may
+lead to other content or external playback; adult supervision is recommended.
+
+## Version 1.2.25 (Android version code 33, not yet released)
+
+This version adds the Google Play compliance work: parent acceptance and PIN
+setup, standard YouTube controls and PIN-protected usage sharing. Parents can
+opt in to share click counts, including built-in channel selections, and timer
+minutes. Timer minutes include pauses and cannot establish video watch
+time. Paid routines remain disabled. These changes are not part of the
+previously uploaded build 32.
+
+- [Google Play compliance gate](docs/GOOGLE_PLAY_COMPLIANCE.md)
+
+## Version 1.2.24 (Android version code 32, internal testing)
+
+This version turns on the interactive timer setup tutorial on Android phones
+and tablets. Android TV keeps its existing tutorial. It was built with the
+`touch-tour-store` EAS profile, the production profile with
+`EXPO_PUBLIC_TOUCH_TOUR_ENABLED=1`, and released to the Google Play internal
+testing track. The `touch-tour-preview` profile builds the same app as an APK
+for installing directly.
+
+- [Interactive tour implementation plan](docs/INTERACTIVE_TOUR_PLAN.md)
 
 ## Version 1.2.23 (Android version code 31)
 
@@ -84,7 +107,10 @@ For a build without submission, run `eas build -p android --profile production`
 from `apps/tv`. To submit an existing build or retry only the submission, run
 `eas submit -p android --profile play-internal --id <build-id>` there.
 The original `production` submission profile still creates an internal draft.
-Update `app_release` only after the public release is available on Google Play.
+TVs cannot ask Google Play for updates. Instead, a daily backend job copies the
+version code of the fully rolled-out production release into `app_release`, and
+TVs offer the update once it is higher than theirs. See the
+[update prompt setup](supabase/README.md#update-prompt).
 
 ## Debugging the TV (wireless adb)
 

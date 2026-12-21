@@ -1,9 +1,11 @@
 import {importPKCS8, SignJWT} from "npm:jose@6.1.2";
 import {env, HttpError, rpc} from "./http.ts";
 import {productId, receipt, type PlayPurchase} from "./receipt.ts";
+import {readProductionTrack} from "./release.ts";
 
 export const packageName = "com.littleplay.tv";
-const endpoint = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" + packageName + "/purchases";
+const app = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" + packageName;
+const endpoint = app + "/purchases";
 let googleAccess: {value: string; expires: number} | undefined;
 
 async function accessToken(): Promise<string> {
@@ -21,6 +23,11 @@ async function accessToken(): Promise<string> {
   const result = await response.json();
   googleAccess = {value: result.access_token, expires: Date.now() + result.expires_in * 1000};
   return googleAccess.value;
+}
+
+/** The production track as Google Play has it now. */
+export async function productionTrack() {
+  return readProductionTrack(app, await accessToken());
 }
 
 export async function verifyPurchase(token: string, claimant: string | null) {

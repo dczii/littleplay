@@ -29,6 +29,9 @@ import { restoreShows, toBackupShows } from "../subscriptions/backup";
 import type { BackupAccess } from "../subscriptions/useBackup";
 import { basicPolicyKey, cyclePolicy, enrollmentKey, hasFreeTrial, readLocal, type AccessCheck } from "../subscriptions/access";
 import { loadCursor, saveCursor as saveAllowlistCursor } from "../player/cursorStore";
+import { hasParentPin, LOCAL_PARENT_PIN_OWNER } from "../subscriptions/pin";
+import { TERMS_VERSION, hasAcceptedTerms } from "../compliance/terms";
+import { touchTourEnabled } from "../ui/tour/touchTourConfig";
 
 export type WizardStep = "tour" | "timerSetup" | null;
 
@@ -62,6 +65,8 @@ export type ContentRoute = "choose" | null;
 
 export type SessionApi = BackupAccess & {
   snapshot: TimerSnapshot | null;
+  termsAccepted: boolean;
+  acceptTerms: () => boolean;
   bootError: string | null;
   wizardStep: WizardStep;
   dismissTour: () => void;
@@ -95,6 +100,7 @@ export type PhonePlayback = {
 
 export function useAppSession(): SessionApi {
   const sessionRef = useRef<AppSession | null>(null);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [snapshot, setSnapshot] = useState<TimerSnapshot | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
   const [showTour, setShowTour] = useState(false);
@@ -148,7 +154,7 @@ export function useAppSession(): SessionApi {
 
   const publishPhoneLink = useCallback(() => {
     const session = sessionRef.current;
-    if (!session || !phoneLinkWanted.current) return;
+    if (!session || !hasAcceptedTerms(session.kv) || !hasParentPin(session.kv, LOCAL_PARENT_PIN_OWNER) || !phoneLinkWanted.current) return;
     if (AppState.currentState !== "active") {
       stopPhoneLinkServer();
       return;
@@ -178,7 +184,9 @@ export function useAppSession(): SessionApi {
     try {
       const session = createSession();
       sessionRef.current = session;
-      analytics.init(session.kv, analyticsAvailable);
+      const accepted = hasAcceptedTerms(session.kv);
+      setTermsAccepted(accepted);
+      analytics.init(session.kv, accepted && analyticsAvailable);
       setShowTour(session.showTour);
       const now = deviceTime();
       const event = session.engine.tick(now);
@@ -200,7 +208,7 @@ export function useAppSession(): SessionApi {
       void (async () => {
         const session = sessionRef.current;
         try {
-          if (!session) {
+          if (!session || !hasAcceptedTerms(session.kv) || !hasParentPin(session.kv, LOCAL_PARENT_PIN_OWNER)) {
             respondPhoneLink(
               event.id,
               503,
@@ -245,9 +253,11 @@ export function useAppSession(): SessionApi {
                 const playback = phonePlaybackRef.current;
                 if (!playback) throw new Error("Not ready");
                 await playback.tune(entryId);
+                analytics.selectChannel(entryId, "phone_link");
               },
               saveCursor: (entryId) => {
                 saveAllowlistCursor(session.kv, { entryId, index: 0 });
+                analytics.selectChannel(entryId, "phone_link");
               },
               changePolicy: (watchMin, restMin) =>
                 changePolicyRef.current(watchMin, restMin),
@@ -256,7 +266,6 @@ export function useAppSession(): SessionApi {
           if (result.status < 300 && event.method !== "GET") {
             if (event.route === "add" || event.route === "presets") analytics.action("content.add", "phone_link");
             if (event.route === "remove") analytics.action("content.remove", "phone_link");
-            if (event.route === "now") analytics.action("player.tune", "phone_link");
           }
           respondPhoneLink(event.id, result.status, result.body);
           if (result.changed) {
@@ -280,13 +289,14 @@ export function useAppSession(): SessionApi {
     };
   }, []);
 
-  const onSetup = snapshot?.phase === "Setup" && !showTour;
+  const parentPinReady = sessionRef.current ? hasParentPin(sessionRef.current.kv, LOCAL_PARENT_PIN_OWNER) : false;
+  const onSetup = snapshot?.phase === "Setup" && (!showTour || touchTourEnabled);
 
   useEffect(() => {
-    if (!showSettings && !onSetup) return;
+    if (!termsAccepted || !parentPinReady || (!showSettings && !onSetup)) return;
     phoneLinkWanted.current = true;
     publishPhoneLink();
-  }, [showSettings, onSetup, allowlistRepo, publishPhoneLink]);
+  }, [termsAccepted, parentPinReady, showSettings, onSetup, allowlistRepo, publishPhoneLink]);
 
   useEffect(() => {
     const onResume = () => tickNow();
@@ -466,11 +476,26 @@ export function useAppSession(): SessionApi {
     setShowTour(false);
   }, []);
 
+  const acceptTerms = useCallback(() => {
+    const session = sessionRef.current;
+    if (!session) return false;
+    try {
+      session.kv.set(KV_KEYS.acceptedTerms, TERMS_VERSION);
+      analytics.init(session.kv, analyticsAvailable);
+      setTermsAccepted(true);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   const effectiveWizard: WizardStep =
     snapshot?.phase !== "Setup" ? null : showTour ? "tour" : "timerSetup";
 
   return {
     snapshot,
+    termsAccepted,
+    acceptTerms,
     bootError,
     wizardStep: effectiveWizard,
     dismissTour,

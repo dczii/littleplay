@@ -21,8 +21,10 @@ module.exports = ({ config }) => {
     ...config,
     extra: {
       ...(config.extra ?? {}),
-      analyticsEnabled: process.env.ANALYTICS_ENABLED === "true",
-      subscriptionsEnabled: process.env.SUBSCRIPTIONS_ENABLED === "true",
+      // This makes the option available. Uploads require a separate parent opt-in.
+      analyticsEnabled: process.env.ANALYTICS_ENABLED !== "false",
+      // Paid routines remain unavailable until YouTube monetization review.
+      subscriptionsEnabled: false,
       supabaseUrl: process.env.SUPABASE_URL ?? "",
       supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY ?? "",
       googleParentWebClientId: process.env.GOOGLE_PARENT_WEB_CLIENT_ID ?? "",

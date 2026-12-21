@@ -28,6 +28,10 @@ class YoutubePlayerModule : Module() {
         view.readCurrentTime(promise)
       }
 
+      AsyncFunction("exitFullscreen") { view: YoutubePlayerView ->
+        view.closeFullscreen()
+      }
+
       AsyncFunction("pause") { view: YoutubePlayerView ->
         view.pausePlayer()
       }

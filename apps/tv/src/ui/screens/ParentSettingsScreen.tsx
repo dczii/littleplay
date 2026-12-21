@@ -19,8 +19,7 @@ import { TouchButton } from "../components/TouchButton";
 import { ScreenHeader, ScreenShell } from "../components/ScreenChrome";
 import { colors, useLayout } from "../../theme/tokens";
 
-const PRIVACY_POLICY_URL =
-  "https://github.com/dczii/90s-tv/blob/main/PRIVACY.md";
+import { PRIVACY_URL as PRIVACY_POLICY_URL, TERMS_URL, YOUTUBE_TERMS_URL } from "../../compliance/terms";
 
 type Props = {
   sharing?: ReactNode;
@@ -282,6 +281,13 @@ function TvParentSettings({
                   s={s}
                 />
               </Pressable>
+              <Divider />
+              <TvButton label="LittlePlay terms" variant="secondary" onPress={() => {
+                void Linking.openURL(TERMS_URL).catch(() => setError("Could not open the terms."));
+              }} />
+              <TvButton label="YouTube Terms of Service" variant="secondary" onPress={() => {
+                void Linking.openURL(YOUTUBE_TERMS_URL).catch(() => setError("Could not open YouTube terms."));
+              }} />
               <Divider />
               <SettingsRow
                 label="App version"
@@ -580,6 +586,12 @@ function TouchParentSettings({
               void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {
                 setError("Could not open the privacy policy.");
               });
+            }} />
+            <TouchButton label="LittlePlay terms" role="link" onPress={() => {
+              void Linking.openURL(TERMS_URL).catch(() => setError("Could not open the terms."));
+            }} />
+            <TouchButton label="YouTube terms" role="link" onPress={() => {
+              void Linking.openURL(YOUTUBE_TERMS_URL).catch(() => setError("Could not open YouTube terms."));
             }} />
             <Text style={touch.detail}>Version {appVersionLabel()}</Text>
           </View>

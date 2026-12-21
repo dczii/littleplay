@@ -2,15 +2,20 @@ package expo.modules.youtubeplayer
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.view.ViewGroup
-import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
@@ -21,24 +26,26 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Custom YouTube IFrame host (YT-D20 / RN-D8 / RN-D20).
- * Origin: https://appassets.androidplatform.net/ via WebViewAssetLoader.
+ * Origin: HTTPS application ID via WebViewAssetLoader for YouTube client identity.
  * Do not use react-native-webview, file://, or loadDataWithBaseURL(youtube.com).
  */
 @SuppressLint("ViewConstructor", "SetJavaScriptEnabled")
 class YoutubePlayerView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
-  companion object {
-    private const val ASSET_URL =
-      "https://appassets.androidplatform.net/assets/youtube_player.html"
+  private val origin = "https://${context.packageName}"
+  private val assetUrl = "$origin/assets/youtube_player.html"
+  private var fullscreenView: View? = null
+  private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
 
-    /** Navigations only — do not list media CDN hosts (Step 5 grep). */
-    private val ALLOWED_HOST_SUFFIXES = listOf(
-      "appassets.androidplatform.net",
-      "youtube.com",
-      "youtu.be",
-      "google.com",
-      "ytimg.com",
-      "gstatic.com",
-    )
+  /** Removed on timer expiry, screen unmount, background, or explicit back. */
+  fun closeFullscreen(): Boolean {
+    val view = fullscreenView ?: return false
+    (view.parent as? ViewGroup)?.removeView(view)
+    fullscreenView = null
+    webView?.visibility = View.VISIBLE
+    val callback = fullscreenCallback
+    fullscreenCallback = null
+    callback?.onCustomViewHidden()
+    return true
   }
 
   private val generation = AtomicInteger(0)
@@ -57,9 +64,8 @@ class YoutubePlayerView(context: Context, appContext: AppContext) : ExpoView(con
     orientation = VERTICAL
     clipToOutline = true
     setBackgroundColor(Color.BLACK)
-    // Playback keys belong to the channel dial. A focused WebView would seek.
-    isFocusable = false
-    descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+    // Allow D-pad navigation to the standard embedded player controls.
+    descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
   }
 
   fun attach() {
@@ -70,7 +76,7 @@ class YoutubePlayerView(context: Context, appContext: AppContext) : ExpoView(con
       ensureWebView()
       val wv = webView ?: return@post
       attached = true
-      wv.loadUrl(ASSET_URL)
+      wv.loadUrl(assetUrl)
       // attachSession is sent from onPageFinished with current generation.
     }
   }
@@ -122,6 +128,7 @@ class YoutubePlayerView(context: Context, appContext: AppContext) : ExpoView(con
       mainHandler.post { detachAndDestroy() }
       return
     }
+    closeFullscreen()
     generation.incrementAndGet()
     pageReady = false
     pendingVideoId = null
@@ -148,6 +155,7 @@ class YoutubePlayerView(context: Context, appContext: AppContext) : ExpoView(con
   fun onHostPause() {
     mainHandler.post {
       try {
+        closeFullscreen()
         webView?.onPause()
         evalJs("pause()")
       } catch (_: Exception) {
@@ -169,30 +177,57 @@ class YoutubePlayerView(context: Context, appContext: AppContext) : ExpoView(con
   private fun ensureWebView() {
     if (webView != null) return
     val assetLoader = WebViewAssetLoader.Builder()
+      .setDomain(context.packageName)
       .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
       .build()
 
     val wv = WebView(context)
     wv.settings.javaScriptEnabled = true
     wv.settings.domStorageEnabled = true
-    wv.settings.mediaPlaybackRequiresUserGesture = false
-    wv.isFocusable = false
-    wv.isFocusableInTouchMode = false
-    // The glass draws its own controls. A tap must not reach iframe seek
-    // or related videos. D-pad still goes to the focus sink, not this view.
-    wv.setOnTouchListener { _, _ -> true }
+    wv.settings.mediaPlaybackRequiresUserGesture = true
+    wv.isFocusable = true
+    wv.isFocusableInTouchMode = true
     wv.clipToOutline = true
     wv.setBackgroundColor(Color.BLACK)
-    wv.addJavascriptInterface(JsBridge(), "NativeBridge")
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+      WebViewCompat.addWebMessageListener(wv, "NativeBridge", setOf(origin)) {
+        _, message, _, isMainFrame, _ ->
+        if (isMainFrame) message.data?.let { JsBridge().onPlayerEvent(it) }
+      }
+    }
+    wv.webChromeClient = object : WebChromeClient() {
+      override fun onShowCustomView(view: View, callback: WebChromeClient.CustomViewCallback) {
+        val decor = appContext.currentActivity?.window?.decorView as? ViewGroup
+        if (decor == null || fullscreenView != null) {
+          callback.onCustomViewHidden()
+          return
+        }
+        fullscreenView = view
+        fullscreenCallback = callback
+        wv.visibility = View.INVISIBLE
+        decor.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+      }
+
+      override fun onHideCustomView() {
+        closeFullscreen()
+      }
+    }
     wv.webViewClient = object : WebViewClient() {
       override fun shouldInterceptRequest(
         view: WebView,
         request: WebResourceRequest,
-      ) = assetLoader.shouldInterceptRequest(request.url)
+      ): WebResourceResponse? {
+        val local = assetLoader.shouldInterceptRequest(request.url)
+        // Never resolve our virtual application-ID origin on the network.
+        if (local == null && request.url.host == context.packageName) {
+          return WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+        }
+        return local
+      }
 
       override fun onPageFinished(view: WebView, url: String) {
         if (!attached || webView !== view) return
-        if (url.startsWith("about:")) return
+        if (url != assetUrl) return
         val g = generation.get()
         pageReady = true
         view.evaluateJavascript("attachSession($g)", null)
@@ -205,9 +240,19 @@ class YoutubePlayerView(context: Context, appContext: AppContext) : ExpoView(con
         view: WebView,
         request: WebResourceRequest,
       ): Boolean {
-        val host = request.url.host ?: return true
-        return !isAllowedHost(host)
-        // true = block. Never ACTION_VIEW / Intent to YouTube app.
+        val uri = request.url
+        if (uri.scheme != "https" && uri.scheme != "http") return true
+        if (uri.toString() == assetUrl) return false
+        // The IFrame may navigate its own subframes, including ad redirects.
+        if (!request.isForMainFrame && !request.hasGesture()) return false
+        // User-initiated links go to the installed app or browser, not the bridge host.
+        if (request.hasGesture()) {
+          try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+          } catch (_: Exception) {}
+          return true
+        }
+        return request.isForMainFrame
       }
     }
 
@@ -216,13 +261,6 @@ class YoutubePlayerView(context: Context, appContext: AppContext) : ExpoView(con
       LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
     )
     webView = wv
-  }
-
-  private fun isAllowedHost(host: String): Boolean {
-    val h = host.lowercase()
-    return ALLOWED_HOST_SUFFIXES.any { suffix ->
-      h == suffix || h.endsWith(".$suffix")
-    }
   }
 
   private fun loadVideoCall(videoId: String, startSeconds: Double): String {
@@ -235,7 +273,6 @@ class YoutubePlayerView(context: Context, appContext: AppContext) : ExpoView(con
   }
 
   private inner class JsBridge {
-    @JavascriptInterface
     fun onPlayerEvent(json: String) {
       // Binder thread → main before emitting / reading generation.
       mainHandler.post {

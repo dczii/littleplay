@@ -1,6 +1,10 @@
 # LittlePlay analytics pilot
 
-The pilot is disabled by default. The app build flag, server flag and a device opt-in are all required to send and accept counts. Keep both flags off for release builds pending review of the [plan](../../docs/ANALYTICS_PLAN.md). No production data is needed to build the dashboard.
+The LittlePlay project accepts counters from apps configured with its publishable key.
+Each device requires a fresh parent PIN opt-in. The Actions report groups explicit
+channel presses under player.select_* for bundled choices and player.tune for
+other choices. Automatic loads, playback and individual watch times are excluded.
+Foreground timer minutes may include pauses. Review the [release checklist](../../docs/GOOGLE_PLAY_COMPLIANCE.md) before distribution. No production data is needed to build the dashboard.
 
 ## Local Metabase with sample data
 
@@ -48,11 +52,11 @@ Set `MB_URL` to the HTTPS instance root, `MB_DATABASE_ID` to the numeric reporti
 
 ## Exercise an opt-in test build
 
-Deploy `analytics-ingest` to the isolated project with the checked-in function configuration. The public endpoint supports signed-out devices. Its server-only RPC uses the Supabase-provided service role. Enable `ANALYTICS_INGEST_ENABLED=true` as a function secret in that test project. Configure a gateway rate limit before public rollout. The handler's 120 requests per minute per worker is a burst limit only. Public counts can be spoofed. Review IP, request and infrastructure log retention and never log bodies or auth headers.
+Deploy `analytics-ingest` to the isolated project with the checked-in function configuration. The public endpoint supports signed-out devices. Its server-only RPC uses the Supabase-provided service role. Set `ANALYTICS_INGEST_ENABLED=true` in other test projects. The deployed LittlePlay project defaults to enabled. Set `ANALYTICS_INGEST_ENABLED=false` to halt uploads. Configure a gateway rate limit before public rollout. The handler's 120 requests per minute per worker is a burst limit only. Public counts can be spoofed. Review IP, request and infrastructure log retention and never log bodies or auth headers.
 
-Set `ANALYTICS_ENABLED=true`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the test app environment and rebuild. Verify TV focus and touch interaction in Timer setup and Parent Settings. Choose **Usage sharing off**, then **Allow sharing** and enter the parent PIN or create a device-local sharing PIN. Confirm no pre-consent events appear. Exercise the steppers, save, add shows and continue watching. Background and resume, let a window expire, then repeat with a reset. Compare counts using the migration owner in staging. Allow at least 35 seconds in the foreground for a normal flush. Revoke while offline and restart. Confirm there are no further uploads.
+Set `ANALYTICS_ENABLED=true`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the test app environment and rebuild. Verify TV focus and touch interaction in Timer setup and Parent Settings. Choose **Usage sharing off**, then **Allow sharing** and enter the parent PIN. Confirm no pre-consent events appear. Exercise the steppers, save, add shows and continue watching. Background and resume, let a window expire, then repeat with a reset. Compare counts using the migration owner in staging. Allow at least 35 seconds in the foreground for a normal flush. Revoke while offline and restart. Confirm there are no further uploads.
 
-The choice applies to this device independently of sign-in. A local PIN prevents casual changes after setup but does not verify an adult's identity. Any user with access to the sharing control can stop sharing. Verify parent consent, store declarations and the release policy before a production pilot. For rollback disable the server flag first. HTTP 410 clears the queue and choice on the next upload attempt. Disable the build flag to clear them on startup even when offline.
+The choice applies to this device independently of sign-in. A local PIN prevents casual changes after setup but does not verify an adult's identity. Any user with access to the sharing control can stop sharing. Verify parent consent, store declarations and the release policy before a production pilot. For rollback disable the server flag first. HTTP 410 clears the queue and choice on the next upload attempt. Set `ANALYTICS_ENABLED=false` to clear them on startup even when offline.
 
 ## Space reporting
 

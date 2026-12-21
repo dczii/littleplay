@@ -6,7 +6,7 @@ import { deviceTime } from "../time/deviceTime";
 import { enrollmentKey, hasFreeTrial, hasRoutines, readLocal, routineKey, type WeeklyRoutine } from "./access";
 import { useBackup } from "./useBackup";
 import { phoneBackupEnabled, subscriptionConfig, subscriptionsEnabled } from "./config";
-import { clearParentPin, hasParentPin, setParentPin, unlockParentPin } from "./pin";
+import { clearParentPin, hasParentPin, LOCAL_PARENT_PIN_OWNER, setParentPin, unlockParentPin } from "./pin";
 import { useSubscription } from "./useSubscription";
 import { SubscriptionPinScreen } from "../ui/screens/SubscriptionPinScreen";
 import {
@@ -14,7 +14,7 @@ import {
 } from "../ui/screens/SubscriptionScreens";
 
 type Route = "intro" | "sign-in" | "recover" | "pin" | "trial" | "account" | "plans" | "routines";
-type UnlockDestination = "setup" | "settings" | "account";
+type UnlockDestination = "setup" | "settings" | "account" | "content";
 
 export function useParentFlow(session: SessionApi) {
   const { kv, snapshot, subscriptionAccess, closeSettings } = session;
@@ -65,7 +65,6 @@ export function useParentFlow(session: SessionApi) {
     return () => bindPhoneSignIn(null);
   }, [account, bindPhoneSignIn, phoneState, showSettings, subscription]);
   useEffect(() => {
-    if (!subscriptionsEnabled) return;
     const listener = AppState.addEventListener("change", (state) => {
       if (state !== "background") return;
       ++ticket.current;
@@ -97,12 +96,14 @@ export function useParentFlow(session: SessionApi) {
   }
 
   function openSettings() {
-    if (catalogOnly && parentId) {
-      setDestination("settings");
-      setRoute("pin");
-    } else {
-      session.openSettings();
-    }
+    setDestination("settings");
+    setRoute("pin");
+  }
+
+  /** Manage playlists, behind the same parent PIN as Parent settings. */
+  function openManageContent() {
+    setDestination("content");
+    setRoute("pin");
   }
 
   function openAccount() {
@@ -116,6 +117,18 @@ export function useParentFlow(session: SessionApi) {
   }
 
   let panel = null;
+  if (kv && !subscriptionsEnabled && screenRoute === "pin") {
+    panel = <SubscriptionPinScreen mode="unlock" onBack={back}
+      onSubmit={async (pin) => {
+        const current = ++ticket.current;
+        const error = await unlockParentPin(kv, LOCAL_PARENT_PIN_OWNER, pin);
+        if (error || current !== ticket.current) return error;
+        if (destination === "settings") session.openSettings();
+        else if (destination === "content") session.openChoose();
+        setRoute(null);
+        return null;
+      }} />;
+  }
   if (kv && !subscriptionsEnabled && screenRoute === "account") {
     panel = account ? (
       <BackupScreen email={subscription.email} backup={backup} onBack={back}
@@ -166,6 +179,7 @@ export function useParentFlow(session: SessionApi) {
                 const error = existing ? await unlockParentPin(kv, parentId, pin) : await setParentPin(kv, parentId, pin);
                 if (error || current !== ticket.current) return error;
                 if (destination === "settings") session.openSettings();
+                else if (destination === "content") session.openChoose();
                 setRoute(destination === "account" ? "account" : null);
                 return null;
               }} />
@@ -223,7 +237,7 @@ export function useParentFlow(session: SessionApi) {
     analyticsPinOwner: catalogOnly ? parentId ?? null : null,
     panel, panelKey: screenRoute, catalogOnly, catalogAvailable, premium,
     loading: subscriptionsEnabled && subscription.loading && fresh,
-    canBack: Boolean(route), back, openSettings,
+    canBack: Boolean(route), back, openSettings, openManageContent,
     openAccount: subscriptionsEnabled || (subscriptionConfig.url && subscriptionConfig.key)
       ? openAccount : undefined,
     backupLabel: account ? "Settings backup · " + backup.status : "Save settings with Google",

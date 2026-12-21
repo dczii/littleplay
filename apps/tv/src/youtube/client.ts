@@ -58,6 +58,7 @@ export type VideoMetadata = {
   embeddable: boolean | null;
   privacyStatus: string | null;
   ytAgeRestricted: boolean;
+  madeForKids: boolean | null;
   regionBlocked: boolean;
   missing: boolean;
 };
@@ -324,7 +325,7 @@ export async function fetchVideoMetadata(
     items?: Array<{
       id?: string;
       snippet?: Record<string, unknown>;
-      status?: { embeddable?: boolean; privacyStatus?: string };
+      status?: { embeddable?: boolean; privacyStatus?: string; madeForKids?: boolean };
       contentDetails?: {
         contentRating?: { ytRating?: string };
         regionRestriction?: { blocked?: string[]; allowed?: string[] };
@@ -342,6 +343,7 @@ export async function fetchVideoMetadata(
         embeddable: null,
         privacyStatus: null,
         ytAgeRestricted: false,
+        madeForKids: null,
         regionBlocked: false,
         missing: true,
       };
@@ -358,6 +360,7 @@ export async function fetchVideoMetadata(
       privacyStatus: item.status?.privacyStatus ?? null,
       ytAgeRestricted:
         item.contentDetails?.contentRating?.ytRating === "ytAgeRestricted",
+      madeForKids: typeof item.status?.madeForKids === "boolean" ? item.status.madeForKids : null,
       regionBlocked,
       missing: false,
     };
@@ -415,7 +418,7 @@ export async function searchShows(
     q: query,
     type: "video,playlist",
     maxResults: "20",
-    safeSearch: "moderate",
+    safeSearch: "strict",
   };
   if (pageToken) params.pageToken = pageToken;
   const res = await youtubeFetch("search", params, auth, apiKey, opts);

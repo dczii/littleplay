@@ -19,6 +19,7 @@ export type YoutubePlayerViewRef = {
   loadVideo: (videoId: string, startSeconds?: number) => Promise<void>;
   /** Playback position of the loaded video, in seconds. */
   currentTime: () => Promise<number>;
+  exitFullscreen: () => Promise<boolean>;
   pause: () => Promise<void>;
   play: () => Promise<void>;
   stop: () => Promise<void>;

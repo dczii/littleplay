@@ -114,3 +114,21 @@ it("clears consent and queued data on startup in a disabled build", () => {
   expect(client.enabled).toBe(false);
   expect(db.getAll().size).toBe(0);
 });
+
+it("requires fresh consent and sends only closed action labels for channel choices", async () => {
+  const { client, db, rows, send } = fixture();
+  db.set("analytics.v1", JSON.stringify({ pending: [] }));
+  client.init(db, true);
+  expect(client.enabled).toBe(false);
+  expect(db.get("analytics.v1")).toBeNull();
+  client.selectChannel("HiSU1iisbHA");
+  client.consent(true);
+  client.selectChannel("HiSU1iisbHA");
+  client.selectChannel("private-link", "phone_link");
+  await client.flush();
+  expect(rows()).toMatchObject([
+    { count: 1, metric: { action: "player.select_little_bear", input: "remote" } },
+    { count: 1, metric: { action: "player.tune", input: "phone_link" } },
+  ]);
+  expect(send.mock.calls[0][0]).not.toMatch(/HiSU1iisbHA|private-link/);
+});

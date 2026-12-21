@@ -1,6 +1,6 @@
 # LittlePlay Privacy Policy
 
-**Effective date:** October 25, 2026
+**Effective date:** December 21, 2026
 
 LittlePlay is an Android app for phones, tablets, and TV, developed by
 Danilo Zabala II. This policy explains how LittlePlay handles information
@@ -33,8 +33,10 @@ YouTube Data API requests, and video playback requests directly to Google and
 YouTube. Google and YouTube process those requests under their own privacy
 policies. The embedded YouTube player may display ads and may collect device,
 network, account, and playback information as described by Google.
-LittlePlay uses YouTube's Privacy Enhanced Mode so playback views and ads are
-not used for personalization.
+LittlePlay uses YouTube's Privacy Enhanced Mode for all embedded videos.
+This does not prevent every form of collection or advertising by YouTube.
+YouTube's handling of information is described in the
+[Google Privacy Policy](https://policies.google.com/privacy).
 
 LittlePlay also offers an optional phone-link page over the local Wi-Fi
 network. Links entered there are sent directly from the browser to the
@@ -54,21 +56,22 @@ LittlePlay does not sell or rent personal information and contains no
 developer-operated analytics or advertising SDK. Google and YouTube process
 data used for sign-in, billing, YouTube connection, catalog, and playback.
 
-## Optional usage sharing in pilot builds
+## Optional usage sharing
 
 Usage sharing is off by default. Where offered, a parent can enable it on
-this device in timer setup or Parent Settings. The app sends counts of
-button actions, broad categories of shows added, saved timer lengths and
-foreground timer use to Supabase. Counts include activity during child use.
-They exclude video identifiers, titles, PINs, account IDs and device IDs.
+this device in timer setup or Parent Settings using the parent PIN. The app sends counts of
+button actions (including which built-in show buttons were selected), broad
+categories of shows added, saved timer lengths and foreground timer use to
+Supabase. Other channel choices share a generic counter. Timer minutes can
+include pauses and buffering. We do not measure playback time by video. Counts include activity during child use.
+Counts exclude YouTube IDs, custom titles, URLs, PINs, account IDs and device IDs.
 The service receives network information such as an IP address when the
 device connects. LittlePlay uses these counts to improve controls, timer
 defaults and show selection.
 
 The device queues counts for up to seven UTC days of uploads. Supabase
 keeps random batch receipts for 14 days to prevent duplicate counting
-and daily totals for 90 days. The team uses Metabase to review grouped
-totals. Sharing is independent of sign-in. Choose **Usage sharing on →
+and daily totals for 90 days. The team reviews grouped totals in private reports. Sharing is independent of sign-in. Choose **Usage sharing on →
 Stop sharing** to clear unsent counts and stop future uploads. Counts
 already combined with other devices cannot be removed individually.
 
@@ -88,17 +91,19 @@ charges. Parents can also contact the developer below to request deletion.
 
 ## Children
 
-LittlePlay is a parent-configured timer and content-selection tool. The
-developer does not knowingly collect personal information from children.
-Parents control the connected Google account and the content available in
-the app.
+LittlePlay is a parent-configured timer and content-selection tool. Parents select initial content and supervise children. YouTube may process
+information during playback, as described above. YouTube controls, links and
+related content may allow browsing outside the parent-selected list. LittlePlay
+is not a device-wide content filter. Optional usage sharing includes child interactions only after a parent opts in.
 
 ## Your choices
 
 A parent can avoid connecting a Google account and use manually entered
 YouTube links instead. Clearing LittlePlay's app data or uninstalling the app
 removes locally stored settings and credentials. Google account access can
-also be revoked from the Google Account permissions page.
+also be revoked from the [Google Account permissions page](https://security.google.com/settings/security/permissions).
+LittlePlay uses YouTube API Services; its [Terms of Use](TERMS.md) incorporate
+the [YouTube Terms of Service](https://www.youtube.com/t/terms).
 
 ## Changes
 

@@ -1,6 +1,6 @@
 # LittlePlay analytics implementation plan
 
-**Implementation status** — The [pilot](../supabase/analytics/README.md) implements actions, timer choices, foreground windows and broad collection additions. It uses one private daily table and four reporting views. Reporting suppresses sparse cells. Production rollout and playback signals remain off.
+**Implementation status** — The [pilot](../supabase/analytics/README.md) implements actions, timer choices, foreground windows and broad collection additions. It uses one private daily table and four reporting views. Reporting suppresses sparse cells. LittlePlay ingestion accepts opt-in counts. Built-in channel buttons use fixed action labels. Playback signals remain off.
 
 **Stack** — Supabase Postgres and Edge Functions for ingestion, Metabase for internal reporting. Collection stays disabled until the release checks below pass. This plan targets the Expo app in `apps/tv`. No changes to the Kotlin app or timer engine are required.
 

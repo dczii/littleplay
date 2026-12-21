@@ -1,3 +1,4 @@
+import { PRESET_PLAYLISTS, type PresetItem } from "../content/presetPlaylists";
 import type { SqliteKv } from "../data/sqliteKv";
 
 type Input = "remote" | "touch" | "phone_link" | "unknown";
@@ -11,6 +12,7 @@ export type Action =
   | "content.add"
   | "content.remove"
   | "ready.continue"
+  | PresetItem["selection"]
   | "player.tune"
   | "player.next"
   | "player.previous"
@@ -29,7 +31,7 @@ type Row = { day: string; metric: Metric; count: number; seconds: number };
 type Batch = { version: 1; id: string; rows: Row[] };
 type State = { pending: Row[]; sending?: Batch; open?: number };
 type Transport = (body: string, signal: AbortSignal) => Promise<number>;
-const key = "analytics.v1";
+const key = "analytics.v2";
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const oldest = () => day(Date.now() - 6 * 86400000);
 
@@ -55,6 +57,8 @@ export class Collector {
     this.stop();
     this.kv = kv;
     try {
+      // Never reuse consent or queued counts from the earlier pilot.
+      if (kv.get("analytics.v1")) kv.delete("analytics.v1");
       const saved = kv.get(key);
       if (!available) {
         if (saved) kv.delete(key);
@@ -98,6 +102,13 @@ export class Collector {
     } catch {
       return false;
     }
+  }
+
+  // Count a deliberate app control press once. Never send a supplied ID or player data.
+  selectChannel(entryId: string, input = this.input) {
+    if (!this.enabled) return;
+    const preset = PRESET_PLAYLISTS.find((item) => item.id === entryId);
+    this.action(preset?.selection ?? "player.tune", input);
   }
 
   action(action: Action, input = this.input) {

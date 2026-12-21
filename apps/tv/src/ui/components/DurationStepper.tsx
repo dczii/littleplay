@@ -12,6 +12,7 @@ type Props = {
   /** Amber for watch, green for break — matches pen design. */
   tone?: "watch" | "break";
   focusedCard?: boolean;
+  touchTour?: boolean;
   onChange: (next: number) => void;
 };
 
@@ -50,6 +51,7 @@ function StepButton({
         },
         focused && styles.stepFocused,
       ]}
+      accessibilityRole="button"
       accessibilityLabel={label}
     >
       <Animated.View style={animatedStyle}>
@@ -77,21 +79,23 @@ export function DurationStepper({
   step = 5,
   tone = "watch",
   focusedCard,
+  touchTour = false,
   onChange,
 }: Props) {
   const { s } = useLayout();
   const toneColor = tone === "watch" ? colors.amber : colors.green;
-  const size = s(64);
+  const size = touchTour ? Math.max(48, s(64)) : s(64);
   const radius = s(16);
-  const fontSize = s(36);
+  const fontSize = touchTour ? Math.max(22, s(36)) : s(36);
 
   return (
     <View
       style={[
         styles.card,
+        touchTour && { flex: 0 },
         {
           borderRadius: s(28),
-          padding: s(28),
+          padding: touchTour ? 10 : s(28),
           gap: s(12),
           borderWidth: focusedCard ? 4 : 1,
           borderColor: focusedCard ? colors.coral : colors.white10,
@@ -99,15 +103,15 @@ export function DurationStepper({
       ]}
       accessibilityLabel={`${label} ${valueMinutes} minutes`}
     >
-      <Text style={[styles.eyebrow, { color: toneColor, fontSize: s(18) }]}>
+      <Text style={[styles.eyebrow, { color: toneColor, fontSize: touchTour ? Math.max(14, s(18)) : s(18) }]}>
         {label.toUpperCase()}
       </Text>
-      <View style={[styles.valueRow, { gap: s(12) }]}>
+      <View style={[styles.valueRow, { gap: s(12) }, touchTour && { flexWrap: "wrap" }]}>
         <View style={[styles.valueBlock, { gap: s(10) }]}>
-          <Text style={[styles.value, { fontSize: s(72), lineHeight: s(80) }]}>
+          <Text style={[styles.value, { fontSize: touchTour ? Math.max(26, s(72)) : s(72), lineHeight: touchTour ? Math.max(32, s(80)) : s(80) }]}>
             {valueMinutes}
           </Text>
-          <Text style={[styles.unit, { fontSize: s(24) }]}>minutes</Text>
+          <Text style={[styles.unit, { fontSize: touchTour ? Math.max(14, s(24)) : s(24) }]}>minutes</Text>
         </View>
         <View style={[styles.steps, { gap: s(10) }]}>
           <StepButton

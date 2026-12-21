@@ -2,16 +2,14 @@ import { useState, useRef, useEffect } from "react";
 import { Modal, ScrollView, Text } from "react-native";
 import { analytics, analyticsAvailable } from "./index";
 import type { SqliteKv } from "../data/sqliteKv";
-import { hasParentPin, setParentPin, unlockParentPin } from "../subscriptions/pin";
+import { unlockParentPin } from "../subscriptions/pin";
 import { SubscriptionPinScreen } from "../ui/screens/SubscriptionPinScreen";
 import { ScreenHeader, ScreenShell } from "../ui/components/ScreenChrome";
 import { QuietLink, TvButton } from "../ui/components/TvButton";
 import { colors, useLayout } from "../theme/tokens";
 
-const localPin = "local-analytics";
-
-export function AnalyticsConsent({ kv, pinOwner }: { kv: SqliteKv | null; pinOwner: string | null }) {
-  const [page, setPage] = useState<"info" | "create" | "unlock" | null>(null);
+export function AnalyticsConsent({ kv, pinOwner }: { kv: SqliteKv | null; pinOwner: string }) {
+  const [page, setPage] = useState<"info" | "unlock" | null>(null);
   const [error, setError] = useState("");
   const { s } = useLayout();
   const ticket = useRef(0);
@@ -21,7 +19,6 @@ export function AnalyticsConsent({ kv, pinOwner }: { kv: SqliteKv | null; pinOwn
     },
     [pinOwner],
   );
-  const owner = pinOwner ?? localPin;
   if (!analyticsAvailable || !kv) return null;
   const close = () => {
     ticket.current++;
@@ -48,23 +45,18 @@ export function AnalyticsConsent({ kv, pinOwner }: { kv: SqliteKv | null; pinOwn
               <ScrollView contentContainerStyle={{ gap: s(20) }}>
                 <ScreenHeader section="Parents" title="Share usage counts?" />
                 <Text style={{ color: colors.offWhite, fontSize: s(22) }}>
-                  Help improve LittlePlay. This device sends daily counts of button actions, broad show
-                  categories added, timer settings and time the timer runs in the foreground, including
-                  during child use. Supabase stores totals for 90 days. No video titles, account IDs or
-                  viewing history are included. Sharing is optional. Turning it off clears unsent counts.
+                  Help improve LittlePlay. This device sends daily counts of button actions, including which built-in shows are selected,
+                  categories added, timer settings and foreground timer use (including pauses and child use).
+                  Supabase keeps totals for 90 days. We exclude custom titles, links, video IDs, account IDs
+                  and playback history. Sharing is optional. Turning it off clears unsent counts.
                   Combined totals cannot be removed individually.
                 </Text>
-                {!pinOwner && !analytics.enabled && (
-                  <Text style={{ color: colors.offWhite, fontSize: s(20) }}>
-                    Use a local PIN just for enabling sharing on this device.
-                  </Text>
-                )}
                 <TvButton label="Back" variant="secondary" onPress={close} />
                 <TvButton
                   label={analytics.enabled ? "Stop sharing" : "Allow sharing"}
                   onPress={() => {
                     if (analytics.enabled) save(false);
-                    else setPage(hasParentPin(kv, owner) ? "unlock" : "create");
+                    else setPage("unlock");
                   }}
                 />
                 {error && <Text style={{ color: colors.amber }}>{error}</Text>}
@@ -77,8 +69,7 @@ export function AnalyticsConsent({ kv, pinOwner }: { kv: SqliteKv | null; pinOwn
               onBack={close}
               onSubmit={async (pin) => {
                 const attempt = ++ticket.current;
-                const check = page === "create" ? setParentPin : unlockParentPin;
-                const message = await check(kv, owner, pin);
+                const message = await unlockParentPin(kv, pinOwner, pin);
                 if (!message && attempt === ticket.current) save(true);
                 return message;
               }}

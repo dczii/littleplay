@@ -1,6 +1,7 @@
 import type { AllowlistKind } from "@littleplay/core";
 
 export type PresetItem = {
+  selection: "player.select_little_bear" | "player.select_daniel_tiger" | "player.select_thomas_and_friends" | "player.select_kids_field_trips" | "player.select_caities_classroom";
   collection: "stories" | "field_trips";
   id: string;
   kind: AllowlistKind;
@@ -24,6 +25,7 @@ export type PresetItem = {
 export const PRESET_PLAYLISTS: readonly PresetItem[] = [
   {
     id: "HiSU1iisbHA",
+    selection: "player.select_little_bear",
     kind: "Video",
     collection: "stories",
     title: "Little Bear Full Episodes",
@@ -34,6 +36,7 @@ export const PRESET_PLAYLISTS: readonly PresetItem[] = [
   },
   {
     id: "lBZ-CjqYJCo",
+    selection: "player.select_daniel_tiger",
     kind: "Video",
     collection: "stories",
     title: "Daniel Tiger",
@@ -44,6 +47,7 @@ export const PRESET_PLAYLISTS: readonly PresetItem[] = [
   },
   {
     id: "AGEqfVxlc20",
+    selection: "player.select_thomas_and_friends",
     kind: "Video",
     collection: "stories",
     title: "Thomas & Friends",
@@ -54,6 +58,7 @@ export const PRESET_PLAYLISTS: readonly PresetItem[] = [
   },
   {
     id: "8KtnrtHRiCg",
+    selection: "player.select_kids_field_trips",
     kind: "Video",
     collection: "field_trips",
     title: "Kids Field Trips",
@@ -64,6 +69,7 @@ export const PRESET_PLAYLISTS: readonly PresetItem[] = [
   },
   {
     id: "4T0H4_y1mqc",
+    selection: "player.select_caities_classroom",
     kind: "Video",
     collection: "field_trips",
     title: "Caitie's Classroom Field Trips",

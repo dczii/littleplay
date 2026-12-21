@@ -7,7 +7,8 @@ client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 
 # These functions authenticate their callers inside the handler. Pub/Sub uses
-# Google OIDC, TV pairing starts before sign-in, and app requests use Auth.
+# Google OIDC, TV pairing starts before sign-in, app requests use Auth, and the
+# scheduled release sync sends a shared secret.
 [functions.tv-auth]
 verify_jwt = false
 [functions.verify-purchase]
@@ -17,6 +18,9 @@ verify_jwt = false
 [functions.delete-account]
 verify_jwt = false
 
-# Signed-out clients send only opt-in counters. Disabled by default in the handler.
+# Signed-out clients send only opt-in counters. The handler checks the project publishable key.
 [functions.analytics-ingest]
+verify_jwt = false
+
+[functions.play-release-sync]
 verify_jwt = false

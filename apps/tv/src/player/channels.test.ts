@@ -147,6 +147,10 @@ describe("resumeInChannel", () => {
     ).toBe("f1");
   });
 
+  it("skips a completely unavailable first channel", () => {
+    expect(resumeInChannel(expanded, null, new Set(["b0", "b1"]))?.videoId).toBe("f0");
+  });
+
   it("falls back to the first channel when the cursor show was removed", () => {
     expect(
       resumeInChannel(expanded, { entryId: "gone", index: 0 })?.videoId,
