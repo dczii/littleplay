@@ -27,27 +27,16 @@ import { useAppUpdate } from "./update/useAppUpdate";
 import { UpdateBanner } from "./ui/components/UpdateBanner";
 import { useParentFlow } from "./subscriptions/useParentFlow";
 import { ScreenFade } from "./ui/motion/ScreenFade";
-import { SubscriptionPinScreen } from "./ui/screens/SubscriptionPinScreen";
-import { hasParentPin, LOCAL_PARENT_PIN_OWNER, setParentPin } from "./subscriptions/pin";
 import { TermsScreen } from "./ui/screens/TermsScreen";
 import { LaunchSplash } from "./ui/screens/LaunchSplash";
 
 export default function RootApp() {
   const session = useAppSession();
-  const [, setPinReady] = useState(false);
   if (session.bootError) {
     return <ScreenShell><Text style={styles.error}>Storage unavailable</Text><Text style={styles.body}>{session.bootError}</Text></ScreenShell>;
   }
   if (!session.snapshot) return <ScreenShell><Text style={styles.body}>Loading…</Text></ScreenShell>;
   if (!session.termsAccepted) return <TermsScreen onAccept={session.acceptTerms} />;
-  const kv = session.kv;
-  if (kv && !hasParentPin(kv, LOCAL_PARENT_PIN_OWNER)) {
-    return <SubscriptionPinScreen mode="create" purpose="parent settings and account access" onSubmit={async (pin) => {
-      const error = await setParentPin(kv, LOCAL_PARENT_PIN_OWNER, pin);
-      if (!error) setPinReady(true);
-      return error;
-    }} />;
-  }
   return <AcceptedApp session={session} />;
 }
 
@@ -156,7 +145,7 @@ function AcceptedApp({ session }: { session: SessionApi }) {
     session.snapshot.phase === "AwaitingConfirmation" && entries.length === 0;
   const showChoose = session.contentRoute === "choose" || mustChoose;
   const sharing = analyticsAvailable ? (
-    <AnalyticsConsent kv={session.kv} pinOwner={parent.analyticsPinOwner ?? LOCAL_PARENT_PIN_OWNER} />
+    <AnalyticsConsent kv={session.kv} />
   ) : null;
   const settings = (
     <ParentSettingsScreen
@@ -247,8 +236,7 @@ function AcceptedApp({ session }: { session: SessionApi }) {
         continueBusy={playback.ui.continueBusy}
         noPlayable={playback.ui.noPlayableOnConfirm}
         continueError={playback.ui.continueError}
-        nextTitle={entries[0]?.title ?? null}
-        nextThumbnailUrl={entries[0]?.thumbnailUrl ?? null}
+        upNext={playback.ui.upNext}
         onContinue={() => {
           analytics.action("ready.continue");
           void playback.continueWatching();

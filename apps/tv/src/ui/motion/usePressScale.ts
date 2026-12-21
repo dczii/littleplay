@@ -7,8 +7,12 @@ import {
 } from "react-native-reanimated";
 import { duration, EASE_OUT, pressScale } from "../../theme/motion";
 
-/** Near-imperceptible press scale for D-pad Select / touch. Focus stays instant. */
-export function usePressScale() {
+/**
+ * Near-imperceptible press scale for D-pad Select / touch. Focus stays instant.
+ * Large surfaces such as posters pass a gentler `to`, since the same ratio
+ * moves their edges further.
+ */
+export function usePressScale(to: number = pressScale) {
   const scale = useSharedValue(1);
   const reduced = useReducedMotion();
 
@@ -19,9 +23,9 @@ export function usePressScale() {
   const onPressIn = useCallback(() => {
     if (reduced) return;
     scale.set(
-      withTiming(pressScale, { duration: duration.press, easing: EASE_OUT }),
+      withTiming(to, { duration: duration.press, easing: EASE_OUT }),
     );
-  }, [reduced, scale]);
+  }, [reduced, scale, to]);
 
   const onPressOut = useCallback(() => {
     scale.set(withTiming(1, { duration: duration.press, easing: EASE_OUT }));

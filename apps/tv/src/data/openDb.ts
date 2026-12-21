@@ -1,5 +1,6 @@
 import * as SQLite from "expo-sqlite";
 import { SqliteKv, type SqlExecutor, type SqlValue } from "./sqliteKv";
+import { forgetParentPins } from "./forgetParentPins";
 import { AllowlistRepository, migrateAllowlistTables } from "./allowlistRepo";
 
 function toParams(params: SqlValue[] = []): SQLite.SQLiteBindValue[] {
@@ -38,6 +39,7 @@ export function openLittlePlayDb(): AppDatabase {
   const sql = createExpoSqlExecutor(db);
   const kv = new SqliteKv(sql);
   kv.migrate();
+  forgetParentPins(kv);
   migrateAllowlistTables(sql);
   return {
     kv,

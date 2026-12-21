@@ -10,14 +10,21 @@ official YouTube app or protect against uninstalling the app, clearing its
 data, or changing the device clock. Standard YouTube controls and links may
 lead to other content or external playback; adult supervision is recommended.
 
-## Version 1.2.25 (Android version code 33, not yet released)
+## Version 1.2.26 (Android version code 34, internal testing)
 
-This version adds the Google Play compliance work: parent acceptance and PIN
-setup, standard YouTube controls and PIN-protected usage sharing. Parents can
+This version adds the Google Play compliance work: parent acceptance,
+standard YouTube controls and opt-in usage sharing. It also removes the
+parent PIN: Parent settings, Manage playlists and usage sharing open
+directly, and the app deletes any PIN record an earlier build saved. The
+LittlePlay privacy policy and terms open inside the app. On phones and
+tablets, the Ready screen shows the selected channel's poster beside a larger
+Continue watching button. Parents can
 opt in to share click counts, including built-in channel selections, and timer
 minutes. Timer minutes include pauses and cannot establish video watch
 time. Paid routines remain disabled. These changes are not part of the
-previously uploaded build 32.
+previously uploaded build 32. Like 1.2.24, it is built with the
+`touch-tour-store` profile, so phones and tablets keep the interactive tour,
+and submitted with the `play-internal` profile.
 
 - [Google Play compliance gate](docs/GOOGLE_PLAY_COMPLIANCE.md)
 
@@ -78,7 +85,7 @@ pnpm --filter tv prebuild:tv      # EXPO_TV=1 expo prebuild --platform android -
 pnpm --filter tv android          # needs ANDROID_HOME / an Android TV emulator or device
 ```
 
-`packages/core` holds `TimerEngine`, `PinGate`, and the YouTube URL /
+`packages/core` holds `TimerEngine` and the YouTube URL /
 allowlist model (Node only). `apps/tv` supplies `device-time`,
 `android-identity`, `expo-sqlite`, SecureStore OAuth tokens, and the
 phase-driven D-pad shell. Copy `apps/tv/.env.example` → `.env` for API

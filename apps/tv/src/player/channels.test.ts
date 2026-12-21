@@ -9,6 +9,7 @@ import {
   resumeOnChannel,
   resumeWatching,
   stepChannel,
+  upNextChannel,
 } from "./channels";
 
 const shows = [
@@ -46,6 +47,23 @@ describe("channelDeltaForTvEvent", () => {
   it("ignores key down, which Android TV does not use for the dial", () => {
     expect(channelDeltaForTvEvent({ eventType: "right", eventKeyAction: 0 })).toBe(0);
     expect(channelDeltaForTvEvent({ eventType: "select", eventKeyAction: 1 })).toBe(0);
+  });
+});
+
+describe("upNextChannel", () => {
+  const channels = channelsFromEntries(shows);
+
+  it("shows the cursor's channel, which Continue resumes", () => {
+    expect(upNextChannel(channels, "franklin")?.entryId).toBe("franklin");
+  });
+
+  it("falls back to the first channel when the cursor's show is gone or unset", () => {
+    expect(upNextChannel(channels, "removed")?.entryId).toBe("bear");
+    expect(upNextChannel(channels, null)?.entryId).toBe("bear");
+  });
+
+  it("is empty when no show is selected", () => {
+    expect(upNextChannel([], "bear")).toBeNull();
   });
 });
 

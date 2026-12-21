@@ -19,7 +19,8 @@ import { TouchButton } from "../components/TouchButton";
 import { ScreenHeader, ScreenShell } from "../components/ScreenChrome";
 import { colors, useLayout } from "../../theme/tokens";
 
-import { PRIVACY_URL as PRIVACY_POLICY_URL, TERMS_URL, YOUTUBE_TERMS_URL } from "../../compliance/terms";
+import { YOUTUBE_TERMS_URL } from "../../compliance/terms";
+import { PolicyViewer, type PolicyKind } from "../components/PolicyViewer";
 
 type Props = {
   sharing?: ReactNode;
@@ -77,6 +78,7 @@ function TvParentSettings({
   const restMin = Math.round(snapshot.policy.restDurationMs / 60_000);
   const [editingPolicy, setEditingPolicy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [policy, setPolicy] = useState<PolicyKind | null>(null);
 
   const remainingLabel =
     snapshot.phase === "Playing" || snapshot.phase === "Resting"
@@ -255,11 +257,7 @@ function TvParentSettings({
               </View>
               <Divider />
               <Pressable
-                onPress={() => {
-                  void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {
-                    setError("Could not open the privacy policy.");
-                  });
-                }}
+                onPress={() => setPolicy("privacy")}
                 style={({ focused }) => [
                   styles.manageHit,
                   {
@@ -274,7 +272,7 @@ function TvParentSettings({
               >
                 <SettingsRow
                   label="Privacy policy"
-                  value="View online"
+                  value="Read"
                   icon="ⓘ"
                   mutedValue
                   iconColor={colors.muted}
@@ -282,9 +280,7 @@ function TvParentSettings({
                 />
               </Pressable>
               <Divider />
-              <TvButton label="LittlePlay terms" variant="secondary" onPress={() => {
-                void Linking.openURL(TERMS_URL).catch(() => setError("Could not open the terms."));
-              }} />
+              <TvButton label="LittlePlay terms" variant="secondary" onPress={() => setPolicy("terms")} />
               <TvButton label="YouTube Terms of Service" variant="secondary" onPress={() => {
                 void Linking.openURL(YOUTUBE_TERMS_URL).catch(() => setError("Could not open YouTube terms."));
               }} />
@@ -350,6 +346,7 @@ function TvParentSettings({
         </View>
       </View>
       </MaybeScroll>
+      <PolicyViewer kind={policy} onClose={() => setPolicy(null)} />
     </ScreenShell>
   );
 }
@@ -510,6 +507,7 @@ function TouchParentSettings({
   const wide = available >= 640 && fontScale <= 1.3;
   const gutter = wide ? 28 : 16;
   const [error, setError] = useState<string | null>(null);
+  const [policy, setPolicy] = useState<PolicyKind | null>(null);
   const watch = Math.round(snapshot.policy.watchDurationMs / 60_000);
   const rest = Math.round(snapshot.policy.restDurationMs / 60_000);
   const playing = snapshot.phase === "Playing";
@@ -582,14 +580,8 @@ function TouchParentSettings({
           <Text style={touch.detail}>{ENFORCEMENT_NOTE}</Text>
           {sharing}
           <View style={touch.footerRow}>
-            <TouchButton label="Privacy policy" role="link" onPress={() => {
-              void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {
-                setError("Could not open the privacy policy.");
-              });
-            }} />
-            <TouchButton label="LittlePlay terms" role="link" onPress={() => {
-              void Linking.openURL(TERMS_URL).catch(() => setError("Could not open the terms."));
-            }} />
+            <TouchButton label="Privacy policy" role="link" onPress={() => setPolicy("privacy")} />
+            <TouchButton label="LittlePlay terms" role="link" onPress={() => setPolicy("terms")} />
             <TouchButton label="YouTube terms" role="link" onPress={() => {
               void Linking.openURL(YOUTUBE_TERMS_URL).catch(() => setError("Could not open YouTube terms."));
             }} />
@@ -598,6 +590,7 @@ function TouchParentSettings({
         </View>
       </ScrollView>
       {error ? <Text accessibilityLiveRegion="polite" style={touch.error}>{error}</Text> : null}
+      <PolicyViewer kind={policy} onClose={() => setPolicy(null)} />
     </View>
   );
 }

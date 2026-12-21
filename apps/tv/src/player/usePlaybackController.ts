@@ -13,10 +13,16 @@ import {
   nextInChannel,
   resumeOnChannel,
   resumeWatching,
+  upNextChannel,
   type ChannelResume,
   type PlaybackChannel,
 } from "./channels";
-import { clearCursor, loadCursor, saveCursor } from "./cursorStore";
+import {
+  clearCursor,
+  loadCursor,
+  saveCursor,
+  subscribeCursor,
+} from "./cursorStore";
 import { expandAndPickNext } from "./expandAllowlist";
 import { loadSpots, saveSpots } from "./spotStore";
 import {
@@ -35,6 +41,8 @@ export type PlaybackUi = {
   showInfo: boolean;
   channels: PlaybackChannel[];
   channelEntryId: string | null;
+  /** The channel Continue resumes; follows every cursor write, phone remote included. */
+  upNext: PlaybackChannel | null;
   /** Seconds to start the current video at. 0 plays from the beginning. */
   resumeSeconds: number;
 };
@@ -100,6 +108,18 @@ export function usePlaybackController(opts: {
   const liveRef = useRef<LiveSpot | null>(null);
   const tuneChain = useRef(Promise.resolve());
   const channels = useMemo(() => channelsFromEntries(entries), [entries]);
+  const [cursorEntryId, setCursorEntryId] = useState<string | null>(null);
+  const upNext = useMemo(
+    () => upNextChannel(channels, cursorEntryId),
+    [channels, cursorEntryId],
+  );
+
+  useEffect(() => {
+    if (!kv) return;
+    const read = () => setCursorEntryId(loadCursor(kv)?.entryId ?? null);
+    read();
+    return subscribeCursor(read);
+  }, [kv]);
 
   // A playlist edit makes the last Continue verdict stale; let the parent try again.
   useEffect(() => {
@@ -417,6 +437,7 @@ export function usePlaybackController(opts: {
       showInfo,
       channels,
       channelEntryId,
+      upNext,
       resumeSeconds,
     },
     continueWatching,

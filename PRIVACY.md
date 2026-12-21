@@ -10,7 +10,7 @@ when a parent uses the app.
 
 LittlePlay's standard setup works without a LittlePlay account. Optional Google sign-in saves watch and break durations and the parent's
 selected YouTube videos and playlists (their IDs, titles and thumbnail links)
-to Supabase under the parent's account ID. The PIN, YouTube sign-in and
+to Supabase under the parent's account ID. YouTube sign-in and
 playback positions stay on the device. Signing out stops backups and keeps local settings. Deleting
 the LittlePlay account under Parent Settings → Settings backup removes the
 hosted backup. The Wi-Fi remote can display a temporary Google pairing
@@ -23,7 +23,6 @@ trials and subscriptions.
 The app stores the following information locally on the device:
 
 - timer settings, deadlines, and playback positions;
-- a salted verifier for the parent PIN (not the PIN itself);
 - the parent's selected YouTube videos and playlists; and
 - if the parent connects YouTube, Google OAuth tokens.
 
@@ -58,13 +57,13 @@ data used for sign-in, billing, YouTube connection, catalog, and playback.
 
 ## Optional usage sharing
 
-Usage sharing is off by default. Where offered, a parent can enable it on
-this device in timer setup or Parent Settings using the parent PIN. The app sends counts of
+Usage sharing is off by default. Where offered, a parent can turn it on for
+this device in timer setup or Parent Settings. The app sends counts of
 button actions (including which built-in show buttons were selected), broad
 categories of shows added, saved timer lengths and foreground timer use to
 Supabase. Other channel choices share a generic counter. Timer minutes can
 include pauses and buffering. We do not measure playback time by video. Counts include activity during child use.
-Counts exclude YouTube IDs, custom titles, URLs, PINs, account IDs and device IDs.
+Counts exclude YouTube IDs, custom titles, URLs, account IDs and device IDs.
 The service receives network information such as an IP address when the
 device connects. LittlePlay uses these counts to improve controls, timer
 defaults and show selection.

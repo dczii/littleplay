@@ -29,9 +29,20 @@ export function channelsFromEntries(
 }
 
 /**
- * Step the dial. Unknown current lands on the first channel for a positive
- * step and the last channel for a negative step. The dial wraps.
+ * The channel Continue resumes, before any playlist is expanded: the cursor's
+ * show while it is still selected, otherwise the first show.
  */
+export function upNextChannel(
+  channels: readonly PlaybackChannel[],
+  cursorEntryId: string | null,
+): PlaybackChannel | null {
+  return (
+    channels.find((channel) => channel.entryId === cursorEntryId) ??
+    channels[0] ??
+    null
+  );
+}
+
 /**
  * Android TV emits D-pad and channel keys on key up (`eventKeyAction` 1).
  * Key down is not sent unless a native flag is turned on, so treating 0 as
@@ -47,6 +58,10 @@ export function channelDeltaForTvEvent(event: {
   return 0;
 }
 
+/**
+ * Step the dial. Unknown current lands on the first channel for a positive
+ * step and the last channel for a negative step. The dial wraps.
+ */
 export function stepChannel(
   channels: readonly PlaybackChannel[],
   currentEntryId: string | null,

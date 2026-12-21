@@ -20,7 +20,7 @@ type ShellProps = {
   atmosphere?: Atmosphere;
 };
 
-function ScreenAtmosphere({ variant }: { variant: Atmosphere }) {
+export function ScreenAtmosphere({ variant }: { variant: Atmosphere }) {
   const { width, height } = useWindowDimensions();
   if (variant === "welcome") {
     return (
@@ -59,7 +59,7 @@ function ScreenAtmosphere({ variant }: { variant: Atmosphere }) {
   );
 }
 
-function TimerMark({ size }: { size: number }) {
+export function TimerMark({ size }: { size: number }) {
   return (
     <Svg
       width={size}

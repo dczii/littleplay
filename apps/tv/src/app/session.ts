@@ -29,7 +29,6 @@ import { restoreShows, toBackupShows } from "../subscriptions/backup";
 import type { BackupAccess } from "../subscriptions/useBackup";
 import { basicPolicyKey, cyclePolicy, enrollmentKey, hasFreeTrial, readLocal, type AccessCheck } from "../subscriptions/access";
 import { loadCursor, saveCursor as saveAllowlistCursor } from "../player/cursorStore";
-import { hasParentPin, LOCAL_PARENT_PIN_OWNER } from "../subscriptions/pin";
 import { TERMS_VERSION, hasAcceptedTerms } from "../compliance/terms";
 import { touchTourEnabled } from "../ui/tour/touchTourConfig";
 
@@ -154,7 +153,7 @@ export function useAppSession(): SessionApi {
 
   const publishPhoneLink = useCallback(() => {
     const session = sessionRef.current;
-    if (!session || !hasAcceptedTerms(session.kv) || !hasParentPin(session.kv, LOCAL_PARENT_PIN_OWNER) || !phoneLinkWanted.current) return;
+    if (!session || !hasAcceptedTerms(session.kv) || !phoneLinkWanted.current) return;
     if (AppState.currentState !== "active") {
       stopPhoneLinkServer();
       return;
@@ -208,7 +207,7 @@ export function useAppSession(): SessionApi {
       void (async () => {
         const session = sessionRef.current;
         try {
-          if (!session || !hasAcceptedTerms(session.kv) || !hasParentPin(session.kv, LOCAL_PARENT_PIN_OWNER)) {
+          if (!session || !hasAcceptedTerms(session.kv)) {
             respondPhoneLink(
               event.id,
               503,
@@ -289,14 +288,13 @@ export function useAppSession(): SessionApi {
     };
   }, []);
 
-  const parentPinReady = sessionRef.current ? hasParentPin(sessionRef.current.kv, LOCAL_PARENT_PIN_OWNER) : false;
   const onSetup = snapshot?.phase === "Setup" && (!showTour || touchTourEnabled);
 
   useEffect(() => {
-    if (!termsAccepted || !parentPinReady || (!showSettings && !onSetup)) return;
+    if (!termsAccepted || (!showSettings && !onSetup)) return;
     phoneLinkWanted.current = true;
     publishPhoneLink();
-  }, [termsAccepted, parentPinReady, showSettings, onSetup, allowlistRepo, publishPhoneLink]);
+  }, [termsAccepted, showSettings, onSetup, allowlistRepo, publishPhoneLink]);
 
   useEffect(() => {
     const onResume = () => tickNow();

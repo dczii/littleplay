@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import {
   AppState,
-  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -23,6 +22,7 @@ import { type TimerSnapshot } from "@littleplay/core";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { YoutubePlayerView } from "youtube-player";
 import { QuietLink, TvButton } from "../components/TvButton";
+import { CrossfadeImage } from "../components/CrossfadeImage";
 import { usePressScale } from "../motion/usePressScale";
 import { BrandRow, ScreenHeader, ScreenShell } from "../components/ScreenChrome";
 import { colors, useLayout } from "../../theme/tokens";
@@ -34,84 +34,23 @@ import {
   formatChannelNumber,
   type PlaybackChannel,
 } from "../../player/channels";
+import { TouchReadyScreen } from "./TouchReadyScreen";
+import {
+  emptyPosterCopy,
+  minutesLabel,
+  readyBlock,
+  readyCopy,
+  type ReadyProps,
+} from "./readyModel";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-type ReadyProps = {
-  snapshot: TimerSnapshot;
-  onContinue: () => void;
-  onOpenSettings: () => void;
-  onManageContent: () => void;
-  allowlistEmpty?: boolean;
-  /** Subscription access ended, so built-in shows are hidden. */
-  trialEnded?: boolean;
-  catalogOnly?: boolean;
-  continueBusy?: boolean;
-  noPlayable?: boolean;
-  continueError?: string | null;
-  nextTitle?: string | null;
-  nextThumbnailUrl?: string | null;
-};
-
-/** Why Continue cannot run yet; null when it can. */
-type ReadyBlock = "videos" | "plan" | "playable" | null;
-
-function readyCopy(block: ReadyBlock, touch: boolean, catalogOnly: boolean) {
-  switch (block) {
-    case "videos":
-      return {
-        title: "Nothing to watch yet.",
-        sub: catalogOnly
-          ? "Add built-in shows in Manage playlists to start watching."
-          : touch
-            ? "Add built-in shows or search YouTube in Manage playlists."
-            : "Add built-in shows in Manage playlists, or scan the code in Parent settings to add YouTube links.",
-        action: "Add videos",
-      };
-    case "plan":
-      return {
-        title: "Your free trial has ended.",
-        sub: "A parent can choose a plan in Parent settings to keep watching.",
-        action: "Parent settings",
-      };
-    case "playable":
-      return {
-        title: "Nothing can play right now.",
-        sub: "None of your videos can play on this device. Try other shows in Manage playlists.",
-        action: "Manage playlists",
-      };
-    default:
-      return {
-        title: "Ready when you are.",
-        sub: "Your timer starts only after you continue.",
-        action: "Continue watching",
-      };
-  }
-}
-
-/** Stands in for the up-next poster when there is nothing to play. Tappable on touch only. */
-function EmptyNextCard({
-  title,
-  sub,
-  onPress,
-}: {
-  title: string;
-  sub: string;
-  onPress?: () => void;
-}) {
-  const { s, compact } = useLayout();
-  const { animatedStyle, onPressIn, onPressOut } = usePressScale();
-  const ring = s(compact ? 72 : 96);
-  const card = (
-    <Animated.View
-      style={[
-        styles.nextCard,
-        compact && styles.nextCardCompact,
-        onPress && styles.emptyFill,
-        { borderRadius: s(42), padding: s(32), gap: s(14) },
-        animatedStyle,
-      ]}
-    >
+/** Stands in for the up-next poster when there is nothing to play. */
+function EmptyNextCard({ title, sub }: { title: string; sub: string }) {
+  const { s } = useLayout();
+  const ring = s(96);
+  return (
+    <View style={[styles.nextCard, { borderRadius: s(42), padding: s(32), gap: s(14) }]}>
       <View
         style={[
           styles.nextArt,
@@ -134,30 +73,13 @@ function EmptyNextCard({
         {title}
       </Text>
       <Text style={[styles.nextSub, { fontSize: s(20) }]}>{sub}</Text>
-    </Animated.View>
-  );
-  if (!onPress) return card;
-  return (
-    <Pressable
-      onPress={onPress}
-      onPressIn={onPressIn}
-      onPressOut={onPressOut}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityHint={sub}
-      style={[styles.emptyPress, compact && styles.nextCardCompact]}
-    >
-      {card}
-    </Pressable>
+    </View>
   );
 }
 
+/** The TV art box is not 16:9, so use the bar-free 16:9 still. */
 function posterUrl(url: string): string {
   return url.replace("/hqdefault.jpg", "/mqdefault.jpg");
-}
-
-function minutesLabel(n: number): string {
-  return `${n} minute${n === 1 ? "" : "s"}`;
 }
 
 function formatRemaining(ms: number): string {
@@ -173,31 +95,35 @@ function endingCountdown(remainingMs: number): number | null {
   return Math.ceil(remainingMs / 1000);
 }
 
-export function ReadyScreen({
+/** Phones and tablets get their own touch layout; televisions keep the 10-foot one. */
+export function ReadyScreen(props: ReadyProps) {
+  return Platform.isTV ? <TvReadyScreen {...props} /> : <TouchReadyScreen {...props} />;
+}
+
+function TvReadyScreen({
   snapshot,
   onContinue,
   onOpenSettings,
   onManageContent,
-  allowlistEmpty = false,
-  trialEnded = false,
+  allowlistEmpty,
+  trialEnded,
   catalogOnly = false,
   continueBusy = false,
-  noPlayable = false,
+  noPlayable,
   continueError = null,
-  nextTitle = null,
-  nextThumbnailUrl = null,
+  upNext = null,
 }: ReadyProps) {
-  const { s, compact } = useLayout();
-  const touch = !Platform.isTV;
+  const { s } = useLayout();
   const watchMin = Math.round(snapshot.policy.watchDurationMs / 60_000);
-  // Never leave a dead button: each blocked state gets the one action that unblocks it.
-  const block: ReadyBlock = allowlistEmpty
-    ? trialEnded ? "plan" : "videos"
-    : noPlayable ? "playable" : null;
-  const copy = readyCopy(block, touch, catalogOnly);
+  const block = readyBlock({ allowlistEmpty, trialEnded, noPlayable });
+  const copy = readyCopy(block, false, catalogOnly);
   const fix = block === "plan" ? onOpenSettings : onManageContent;
-  const readyColumns = (
-    <>
+  const channelNumber = upNext ? formatChannelNumber(upNext.number) : null;
+
+  return (
+    <ScreenShell accessibilityLabel="Continue watching" atmosphere="ready">
+      <BrandRow />
+      <View style={[styles.readyBody, { gap: s(40) }]}>
         <View style={[styles.readyCopy, { gap: s(20) }]}>
           <Text
             style={[styles.readyTitle, { fontSize: s(64), lineHeight: s(74) }]}
@@ -244,68 +170,38 @@ export function ReadyScreen({
           )}
         </View>
         {block === "videos" || block === "plan" ? (
-          <EmptyNextCard
-            title={block === "plan" ? "No shows available" : "No videos yet"}
-            sub={block === "plan" ? "Choose a plan to bring them back." : "Shows you add will play here."}
-            onPress={touch ? fix : undefined}
-          />
+          <EmptyNextCard {...emptyPosterCopy(block)} />
         ) : (
-        <View
-          style={[
-            styles.nextCard,
-            compact && styles.nextCardCompact,
-            {
-              borderRadius: s(42),
-              padding: s(32),
-              gap: s(14),
-            },
-          ]}
-        >
           <View
             style={[
-              styles.nextArt,
-              { borderRadius: s(26), minHeight: s(220) },
+              styles.nextCard,
+              { borderRadius: s(42), padding: s(32), gap: s(14) },
             ]}
           >
-            {nextThumbnailUrl ? (
-              <Image
-                source={{ uri: posterUrl(nextThumbnailUrl) }}
-                style={styles.nextThumb}
-                resizeMode="cover"
-              />
-            ) : (
+            <View
+              style={[
+                styles.nextArt,
+                { borderRadius: s(26), minHeight: s(220) },
+              ]}
+            >
               <Text style={{ fontSize: s(64), color: colors.offWhite }}>▶</Text>
-            )}
+              {upNext?.thumbnailUrl ? (
+                <CrossfadeImage uri={posterUrl(upNext.thumbnailUrl)} />
+              ) : null}
+            </View>
+            <Text style={[styles.nextTitle, { fontSize: s(32) }]} numberOfLines={2}>
+              {upNext?.title ?? "Your playlists"}
+            </Text>
+            <Text style={[styles.nextSub, { fontSize: s(20) }]}>
+              {block === "playable"
+                ? "Can't play on this device"
+                : channelNumber
+                  ? `Up next on channel ${channelNumber}`
+                  : "Up next from your selected playlists"}
+            </Text>
           </View>
-          <Text style={[styles.nextTitle, { fontSize: s(32) }]} numberOfLines={2}>
-            {nextTitle ?? "Your playlists"}
-          </Text>
-          <Text style={[styles.nextSub, { fontSize: s(20) }]}>
-            {block === "playable" ? "Can't play on this device" : "Up next from your selected playlists"}
-          </Text>
-        </View>
         )}
-    </>
-  );
-
-  return (
-    <ScreenShell accessibilityLabel="Continue watching" atmosphere="ready">
-      <BrandRow />
-      {compact ? (
-        <ScrollView
-          style={styles.readyScroll}
-          contentContainerStyle={[
-            styles.readyBody,
-            styles.readyBodyCompact,
-            { gap: s(20), flexGrow: 1 },
-          ]}
-          showsVerticalScrollIndicator={false}
-        >
-          {readyColumns}
-        </ScrollView>
-      ) : (
-        <View style={[styles.readyBody, { gap: s(40) }]}>{readyColumns}</View>
-      )}
+      </View>
     </ScreenShell>
   );
 }
@@ -609,16 +505,11 @@ export function PlayingShell({
 const TUBE = { bezel: "#14110E", lip: "#0C0B0A", line: "#2A2622" } as const;
 
 const styles = StyleSheet.create({
-  readyScroll: { flex: 1, minHeight: 0 },
   readyBody: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     minHeight: 0,
-  },
-  readyBodyCompact: {
-    flexDirection: "column",
-    alignItems: "stretch",
   },
   readyCopy: {
     flex: 1,
@@ -639,7 +530,6 @@ const styles = StyleSheet.create({
   availTime: { color: colors.offWhite, fontWeight: "700" },
   availLabel: { color: colors.muted, fontWeight: "500" },
   warn: { color: colors.amber },
-  nextCardCompact: { flex: 0, maxHeight: 280 },
   nextCard: {
     flex: 0.9,
     backgroundColor: colors.panelScrim,
@@ -659,17 +549,6 @@ const styles = StyleSheet.create({
     minHeight: 0,
     overflow: "hidden",
   },
-  nextThumb: {
-    width: "100%",
-    height: "100%",
-  },
-  emptyPress: {
-    flex: 0.9,
-    alignSelf: "stretch",
-    maxHeight: "80%",
-    minWidth: 0,
-  },
-  emptyFill: { flex: 1, maxHeight: "100%" },
   emptyArt: {
     backgroundColor: colors.panel2,
     borderWidth: 1,

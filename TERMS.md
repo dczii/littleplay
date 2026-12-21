@@ -25,7 +25,7 @@ content may remain available. External playback is outside LittlePlay's
 timer. Videos may be unavailable due to YouTube restrictions or network
 conditions. The watch window counts down even when video playback is paused.
 
-Paid routines are disabled. Accepting these terms leaves usage sharing off. Parents can separately opt in with a PIN and stop sharing in Parent Settings.
+Paid routines are disabled. Accepting these terms leaves usage sharing off. Parents can separately turn it on or off in Parent Settings.
 Optional Google sign-in can enable parent settings backup where available.
 Parents may delete their hosted LittlePlay account through Parent Settings
 or contact the developer for assistance.

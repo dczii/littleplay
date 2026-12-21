@@ -62,19 +62,18 @@ function useAction() {
   return { run, busy, status, setStatus };
 }
 
-export function ParentSignInScreen({ backup, pair, signIn, startupError, onBack, recovery, enrollmentNotice }: {
+export function ParentSignInScreen({ backup, pair, signIn, startupError, onBack, enrollmentNotice }: {
   backup?: boolean;
   pair: TvPair | null;
   signIn: (onError: (error: string) => void) => Promise<void>;
   startupError?: string | null;
   onBack?: () => void;
-  recovery?: boolean;
   enrollmentNotice?: boolean;
 }) {
   const { s } = useLayout();
   const { run, busy, status, setStatus } = useAction();
   return (
-    <Frame title={recovery ? "Recover parent PIN" : "Parent sign-in"}
+    <Frame title="Parent sign-in"
       subtitle={backup ? "Save your times and shows with Google" : "Use your Google account to access your trial and purchases."}
       status={status || startupError || undefined} onBack={onBack}>
       {backup ? <Detail>Sign-in is optional. LittlePlay backs up your watch and break times and your chosen shows. Everything else stays on this device.</Detail> : null}

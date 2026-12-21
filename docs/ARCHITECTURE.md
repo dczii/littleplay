@@ -100,7 +100,7 @@ Renaming the id is out of scope.
 **Why split at all, for an app this size?** Same three reasons as the
 Kotlin split, translated:
 
-1. Timer, PIN, URL parse, and `nextPlayable` are pure and deterministic.
+1. Timer, URL parse, and `nextPlayable` are pure and deterministic.
    Isolating them in a package that *cannot* import React Native makes that
    a linter-enforced property rather than a code-review convention.
 2. Vitest runs on this machine with Node. No JDK, no Android SDK, no
@@ -121,8 +121,8 @@ here. Default `pnpm test` runs `@littleplay/core`.
 
 ## 4. Domain package (`packages/core`)
 
-Implemented in Step 2. Timer phase machine, dual-clock recovery, and PIN
-gate live here.
+Implemented in Step 2. Timer phase machine and dual-clock recovery live
+here. The parent PIN gate and its KDF were removed in 1.2.26.
 
 - `"type": "module"`. Vitest. No dependency on `react`, `react-native`, or
   `expo*`.
@@ -130,10 +130,6 @@ gate live here.
   This replaces `ModuleBoundaryTest`.
 - `TimerEngine` is a plain class. The app holds one instance. Do not put
   the engine in a React context as the source of truth.
-- PIN KDF is `@noble/hashes` PBKDF2-HMAC-SHA256 **in core**, async
-  (`RN-D7`). Same parameters as `YT-D10`: 16-byte salt, 32-byte dk,
-  120_000 iterations, timing-safe compare. Not `expo-crypto` (no PBKDF2).
-  Not `SecretKeyFactory` (would force a native module and API 26).
 - Vitest coverage on `timerEngine.ts` is 100% branch/line.
 
 `TimeView` is an interface core owns. `apps/tv` supplies it from the
@@ -164,10 +160,10 @@ rest). Rejected: a second phone app or an iOS target. Phones and tablets install
 
 ## 6. Persistence sketch (detail in Step 2–3)
 
-- Timer + PIN verifier + allowlist cursor → `expo-sqlite` table `kv`.
+- Timer + allowlist cursor → `expo-sqlite` table `kv`. Opening the database
+  deletes any `parent.pin.*` verifier an earlier build stored.
 - Allowlist + catalog cache → `expo-sqlite` tables.
 - OAuth tokens → `expo-secure-store` only (Keystore-backed on Android).
-- Never store the PIN.
 
 ---
 
@@ -221,7 +217,7 @@ Do not rewrite them here. `YT-D8`–`YT-D29` remain law for later steps.
 | **RN-D4** | Identity | `applicationId` `com.littleplay.tv`. `minSdk 24`. Leanback optional, touchscreen not required, `LAUNCHER` and `LEANBACK_LAUNCHER`, 320×180 banner. |
 | **RN-D5** | Navigation | Phase-driven tree. No stack router. `BackHandler` cannot `finish` rest or confirmation. |
 | **RN-D6** | Gradle tree | Historical. Not compiled on this track. Do not port broadcast types. |
-| **RN-D7** | PIN KDF host | `@noble/hashes` PBKDF2-HMAC-SHA256 **in core** (async). Parameters as `YT-D10`. |
+| **RN-D7** | PIN KDF host | Retired in 1.2.26: LittlePlay has no parent PIN. |
 | **RN-D8** | Player host | Custom `YoutubePlayerView` in Step 4. Stock `react-native-webview` is forbidden for playback. |
 | **RN-D9** | D6 | Same as `YT-D27`: named SKU, default Chromecast with Google TV (4K). |
 | **RN-D10** | Test split | Core Vitest **here**. `expo run:android` / assemble **on an SDK machine**. Never conflate. |
@@ -285,7 +281,7 @@ sequence.
 | # | Step | Ends when |
 |---|---|---|
 | 1 | Stack, module map, inherited product | Product rules inherited; RN architecture locked; Expo TV shell installs |
-| 2 | Persistent timer and parent controls | Closing or restarting cannot reset either timer; PIN-gated settings stay gated; `packages/core` tests pass on Node |
+| 2 | Persistent timer and parent controls | Closing or restarting cannot reset either timer; `packages/core` tests pass on Node |
 | 3 | YouTube connection and curation | A parent can persist a playable allowlist from an account or from manual links |
 | 4 | Controlled Android TV playback | Only curated IDs play; the WebView is gone when the watch deadline hits |
 | 5 | Verify policy, API, and device | Core tests here; assemble on an SDK machine; full cycle on the named TV |

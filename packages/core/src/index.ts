@@ -25,23 +25,6 @@ export type {
   TimerSnapshot,
 } from "./timer/types.js";
 export {
-  PIN_DK_LENGTH,
-  PIN_ITERATIONS,
-  PIN_PATTERN,
-  PIN_SALT_LENGTH,
-  hashPin,
-  verifyPin,
-} from "./pin/hasher.js";
-export type { PinRecord } from "./pin/hasher.js";
-export {
-  LOCKOUT_AFTER_FAILURES,
-  LOCKOUT_BASE_MS,
-  LOCKOUT_CAP_MS,
-  PinGate,
-  emptyLockout,
-} from "./pin/gate.js";
-export type { PinError, PinLockout, PinResult } from "./pin/gate.js";
-export {
   CATALOG_TTL_MS,
   PROBE_TTL_MS,
   allowlistEntryKey,

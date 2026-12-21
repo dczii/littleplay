@@ -6,26 +6,21 @@ import { deviceTime } from "../time/deviceTime";
 import { enrollmentKey, hasFreeTrial, hasRoutines, readLocal, routineKey, type WeeklyRoutine } from "./access";
 import { useBackup } from "./useBackup";
 import { phoneBackupEnabled, subscriptionConfig, subscriptionsEnabled } from "./config";
-import { clearParentPin, hasParentPin, LOCAL_PARENT_PIN_OWNER, setParentPin, unlockParentPin } from "./pin";
 import { useSubscription } from "./useSubscription";
-import { SubscriptionPinScreen } from "../ui/screens/SubscriptionPinScreen";
 import {
   BackupScreen, AccountScreen, ParentSignInScreen, PlansScreen, TrialScreen, WeeklyRoutineScreen,
 } from "../ui/screens/SubscriptionScreens";
 
-type Route = "intro" | "sign-in" | "recover" | "pin" | "trial" | "account" | "plans" | "routines";
-type UnlockDestination = "setup" | "settings" | "account" | "content";
+type Route = "intro" | "sign-in" | "trial" | "account" | "plans" | "routines";
 
 export function useParentFlow(session: SessionApi) {
   const { kv, snapshot, subscriptionAccess, closeSettings } = session;
   const subscription = useSubscription(kv);
   const [route, setRoute] = useState<Route | null>(null);
-  const [destination, setDestination] = useState<UnlockDestination>("setup");
   const ticket = useRef(0);
   const owner = subscriptionsEnabled ? kv?.get(enrollmentKey) : null;
   const account = subscription.accountId;
   const backup = useBackup(subscriptionsEnabled ? null : account, kv, session, session.showSettings);
-  const parentId = account ?? (owner === "deleted" ? null : owner);
   const fresh = snapshot?.phase === "Setup";
   const catalogOnly = Boolean(owner);
   const now = deviceTime();
@@ -68,7 +63,7 @@ export function useParentFlow(session: SessionApi) {
     const listener = AppState.addEventListener("change", (state) => {
       if (state !== "background") return;
       ++ticket.current;
-      setRoute((current) => current === "sign-in" || current === "recover" || current === "plans" ? current : null);
+      setRoute((current) => current === "sign-in" || current === "plans" ? current : null);
       closeSettings();
     });
     return () => listener.remove();
@@ -77,7 +72,6 @@ export function useParentFlow(session: SessionApi) {
   let screenRoute = route;
   if (subscriptionsEnabled && !subscription.loading && kv && fresh && !screenRoute) {
     if (!account) screenRoute = "sign-in";
-    else if (!hasParentPin(kv, account)) screenRoute = "pin";
     else if (offeredTrial) screenRoute = "trial";
   }
 
@@ -86,9 +80,6 @@ export function useParentFlow(session: SessionApi) {
     ++ticket.current;
     if (screenRoute === "plans") {
       setRoute("account");
-    } else if (screenRoute === "recover") {
-      cancelSignIn();
-      setRoute("pin");
     } else {
       cancelSignIn();
       setRoute(null);
@@ -96,14 +87,13 @@ export function useParentFlow(session: SessionApi) {
   }
 
   function openSettings() {
-    setDestination("settings");
-    setRoute("pin");
+    setRoute(null);
+    session.openSettings();
   }
 
-  /** Manage playlists, behind the same parent PIN as Parent settings. */
   function openManageContent() {
-    setDestination("content");
-    setRoute("pin");
+    setRoute(null);
+    session.openChoose();
   }
 
   function openAccount() {
@@ -117,18 +107,6 @@ export function useParentFlow(session: SessionApi) {
   }
 
   let panel = null;
-  if (kv && !subscriptionsEnabled && screenRoute === "pin") {
-    panel = <SubscriptionPinScreen mode="unlock" onBack={back}
-      onSubmit={async (pin) => {
-        const current = ++ticket.current;
-        const error = await unlockParentPin(kv, LOCAL_PARENT_PIN_OWNER, pin);
-        if (error || current !== ticket.current) return error;
-        if (destination === "settings") session.openSettings();
-        else if (destination === "content") session.openChoose();
-        setRoute(null);
-        return null;
-      }} />;
-  }
   if (kv && !subscriptionsEnabled && screenRoute === "account") {
     panel = account ? (
       <BackupScreen email={subscription.email} backup={backup} onBack={back}
@@ -153,38 +131,12 @@ export function useParentFlow(session: SessionApi) {
         );
         break;
       case "sign-in":
-      case "recover": {
-        const recovery = screenRoute === "recover";
         panel = (
-          <ParentSignInScreen key={screenRoute} pair={subscription.pair} recovery={recovery}
+          <ParentSignInScreen pair={subscription.pair}
             startupError={subscription.startupError}
-            onBack={(!fresh || recovery) ? back : undefined}
-            signIn={(onError) => subscription.signIn(onError, (id) => {
-              if (recovery) clearParentPin(kv, id);
-              if (!recovery) setDestination(fresh ? "setup" : "account");
-              setRoute("pin");
-            }, recovery ? parentId ?? undefined : undefined)} />
+            onBack={fresh ? undefined : back}
+            signIn={(onError) => subscription.signIn(onError, () => setRoute(fresh ? null : "account"))} />
         );
-        break;
-      }
-      case "pin":
-        if (parentId) {
-          const existing = hasParentPin(kv, parentId);
-          panel = (
-            <SubscriptionPinScreen key={parentId + existing} mode={existing ? "unlock" : "create"}
-              onBack={route ? back : undefined}
-              onRecover={existing ? () => setRoute("recover") : undefined}
-              onSubmit={async (pin) => {
-                const current = ++ticket.current;
-                const error = existing ? await unlockParentPin(kv, parentId, pin) : await setParentPin(kv, parentId, pin);
-                if (error || current !== ticket.current) return error;
-                if (destination === "settings") session.openSettings();
-                else if (destination === "content") session.openChoose();
-                setRoute(destination === "account" ? "account" : null);
-                return null;
-              }} />
-          );
-        }
         break;
       case "trial":
         if (account) panel = (
@@ -202,7 +154,6 @@ export function useParentFlow(session: SessionApi) {
             onSignOut={async () => { await subscription.signOut(); setRoute(null); closeSettings(); }}
             onDelete={async () => {
               await subscription.signOut(true);
-              clearParentPin(kv, account);
               kv.delete(routineKey(account));
               kv.delete("subscriptions.trial_choice." + account);
               kv.set(enrollmentKey, "deleted");
@@ -234,7 +185,6 @@ export function useParentFlow(session: SessionApi) {
   }
 
   return {
-    analyticsPinOwner: catalogOnly ? parentId ?? null : null,
     panel, panelKey: screenRoute, catalogOnly, catalogAvailable, premium,
     loading: subscriptionsEnabled && subscription.loading && fresh,
     canBack: Boolean(route), back, openSettings, openManageContent,

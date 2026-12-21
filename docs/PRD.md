@@ -20,7 +20,7 @@ retired. [`PLAN.md`](PLAN.md) and [`prompts/`](prompts/) are historical.
 ## 1. Overview
 
 LittlePlay is a parent-configured YouTube timer for Android TV. A parent
-sets a PIN, watch and rest durations, and an allowlist of YouTube videos or
+sets watch and rest durations and an allowlist of YouTube videos or
 playlists. A child watches that curated YouTube **inside this app** for a
 bounded window, then sits on a rest screen until an explicit **Continue
 watching** press.
@@ -46,16 +46,16 @@ data, or changing the TV clock.
   cannot reset either timer.
 - Play only parent-allowlisted YouTube video IDs, in-process, via the IFrame
   Player API.
-- Gate duration changes, cycle reset, content, and YouTube account actions
-  behind a parent PIN after the first-run wizard.
+- Keep parent controls simple: Parent settings opens directly, with no PIN
+  (removed in 1.2.26 to keep setup simple). Supervision is the safeguard.
 
 ### Non-Goals (MVP)
 
 - No device-wide YouTube blocking, app pinning, or uninstall protection.
 - No download, extract, or local cache of YouTube media.
 - No launching the official YouTube app (`vnd.youtube` / `ACTION_VIEW`).
-- No accounts, cloud sync, or profiles beyond one on-device parent PIN and
-  one optional Google session for `youtube.readonly`.
+- No accounts, cloud sync, or profiles beyond one optional Google session
+  for `youtube.readonly`.
 - No pause/rewind DVR of the watch clock. Pause is a player control inside
   `Playing`; elapsed watch time still advances.
 - No separate phone app and no Apple TV. Phones and tablets use this same Android app. No iOS target.
@@ -86,9 +86,6 @@ a manifest URL.
   a new window.
 - **Allowlist:** Parent-selected YouTube video and playlist IDs. Playlists
   expand to video IDs; the player loads videos only.
-- **PIN verifier:** A salted hash stored on device. The PIN itself is never
-  stored. First-run wizard Connect/picker is not PIN-gated; Parent settings
-  mutations are.
 
 ---
 
@@ -111,7 +108,7 @@ All other transitions are illegal (`IllegalTransition`). `completeSetup` is
 the only path out of `Setup`. Commands never autoplay. `tick` is the only
 path that expires a phase.
 
-`Setup` ends when a PIN verifier and a timer policy are stored. The
+`Setup` ends when a timer policy is stored. The
 allowlist may still be empty: Continue watching is disabled until at least
 one entry exists. That is UI gating, not a fifth phase.
 
@@ -166,13 +163,13 @@ the step grid. No rule that rest must exceed watch.
 | Brief screen | When it appears |
 |---|---|
 | Welcome / Parent setup | First launch; `Setup` |
-| Timer setup | First launch; durations + PIN create |
-| Connect YouTube | First-run wizard (not PIN-gated) or Parent settings (PIN-gated) |
-| Choose allowed content | First-run wizard (not PIN-gated) or Parent settings (PIN-gated) |
+| Timer setup | First launch; durations |
+| Connect YouTube | First-run wizard or Parent settings |
+| Choose allowed content | First-run wizard or Parent settings |
 | Ready / Continue watching | `AwaitingConfirmation` |
 | Playback | `Playing` only |
 | Rest timer | `Resting` — player absent |
-| Parent settings | PIN-gated; available from rest and from confirmation as a secondary action |
+| Parent settings | Opens directly; available from rest and from confirmation as a secondary action |
 
 Visual direction: near-black navy, warm off-white, coral primary, amber only
 for time warnings. D-pad, 1920×1080, 5% safe area.
@@ -196,9 +193,9 @@ the policy summary. Do not soften it.
 |---|---|
 | Child opens the official YouTube app | Out of process. Not solvable here. |
 | Uninstall / disable this app | Out of process. |
-| Clear app data | Wipes PIN, policy, deadlines, allowlist, tokens. Next launch is Setup. |
+| Clear app data | Wipes policy, deadlines, allowlist, tokens. Next launch is Setup. |
 | Wall-clock rollback after a reboot | Accepted. In-boot expiry does not use wall clock. |
-| Offline cracking of a 4-digit PIN verifier | Accepted. Threat model is the child with the remote, not `adb pull`. |
+| Child opens Parent settings and changes the timer | Accepted since 1.2.26 removed the PIN. LittlePlay relies on adult supervision. |
 
 ### 6.3 Playback constraints
 
@@ -219,9 +216,8 @@ gone.
 - **FR1:** The app installs on Google TV and appears in the Apps row/tab
   with a Leanback launcher entry, a 320×180 banner, landscape, and
   keep-screen-on. Touchscreen is not required.
-- **FR2:** First run: parent sets PIN and a legal watch/rest pair at Timer
-  setup Save (`completeSetup` → `AwaitingConfirmation`). Connect and picker
-  in the wizard are **not** PIN-gated. The flow lands on confirmation with
+- **FR2:** First run: parent sets a legal watch/rest pair at Timer
+  setup Save (`completeSetup` → `AwaitingConfirmation`). The flow lands on confirmation with
   an allowlist (account **or** manual links) and **no** player.
 - **FR3:** Continue watching starts playback of an allowlisted **video** id
   in-WebView (playlists expanded; `loadVideo` only) and starts the watch
@@ -234,9 +230,8 @@ gone.
 - **FR7:** Process kill and device reboot during `Playing` and during
   `Resting` restore remaining (or confirmation if both elapsed); never a
   fresh unearned window; never autoplay after rest.
-- **FR8:** PIN required for duration change, reset, content, and YouTube
-  connect/disconnect **from Parent settings**. Wizard Connect/picker is not
-  gated. Continue watching is not PIN-gated.
+- **FR8:** Parent settings opens directly (no PIN) for duration change,
+  reset, content, and YouTube connect/disconnect.
 - **FR9:** Unplayable ids are skipped on definitive probe negatives;
   `NoPlayableItem` if none; transport/401/quota keep last-known; no crash.
 - **FR10:** No YouTube media files in app storage; no `vnd.youtube`
@@ -278,9 +273,9 @@ tune-in.
 
 ### 10.1 First run
 
-1. Welcome → Timer setup (defaults 15/30, PIN create + confirm).
+1. Welcome → Timer setup (defaults 15/30).
 2. Save → `completeSetup`. Phase is `AwaitingConfirmation`. No player.
-3. Connect YouTube **or** “Use links instead” (not PIN-gated).
+3. Connect YouTube **or** “Use links instead”.
 4. Choose allowed content → Ready. Continue watching stays disabled until
    the allowlist is non-empty.
 5. Continue watching → `Playing`.
@@ -300,7 +295,7 @@ tune-in.
 
 ### 10.4 Parent settings
 
-From rest or confirmation, as a secondary action. PIN gate, then policy
+From rest or confirmation, as a secondary action. Opens directly to the policy
 summary, duration steppers, content, YouTube connect/disconnect, reset
 cycle.
 
@@ -315,9 +310,8 @@ do not write “all passing.”
 
 1. App installs on Google TV and appears in the Apps row/tab with a
    Leanback launcher entry.
-2. First run: parent sets PIN + 15/30 (or any legal pair) at Timer setup
-   Save (`completeSetup` → `AwaitingConfirmation`); Connect and picker in
-   the wizard are **not** PIN-gated; lands on confirmation with an
+2. First run: parent sets 15/30 (or any legal pair) at Timer setup
+   Save (`completeSetup` → `AwaitingConfirmation`); lands on confirmation with an
    allowlist (account **or** manual links); **no** player.
 3. Continue watching starts playback of an allowlisted **video** id
    in-WebView (playlists expanded; `loadVideo` only) and starts the watch
@@ -330,9 +324,8 @@ do not write “all passing.”
 7. Process kill and device reboot during `Playing` and during `Resting`
    restore remaining (or confirmation if both elapsed); never a fresh
    unearned window; never autoplay after rest.
-8. PIN required for duration change, reset, content, YouTube
-   connect/disconnect **from Parent settings**; wizard Connect/picker not
-   gated; Continue watching not PIN-gated.
+8. Parent settings opens directly (no PIN) for duration change, reset,
+   content, and YouTube connect/disconnect.
 9. Unplayable ids skipped on definitive probe negatives; `NoPlayableItem`
    if none; transport/401/quota keep last-known; no crash.
 10. No YouTube media files in app storage; no `vnd.youtube` launches.

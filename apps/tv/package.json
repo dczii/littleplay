@@ -1,6 +1,6 @@
 {
   "name": "tv",
-  "version": "1.2.25",
+  "version": "1.2.26",
   "private": true,
   "main": "expo/AppEntry.js",
   "scripts": {
@@ -10,7 +10,8 @@
     "release:internal": "npx --yes eas-cli@28.5.0 workflow:run .eas/workflows/play-internal.yml --wait",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sync:policies": "node scripts/sync-policies.mjs"
   },
   "expo": {
     "autolinking": {

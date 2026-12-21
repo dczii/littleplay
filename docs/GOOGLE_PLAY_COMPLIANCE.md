@@ -1,14 +1,16 @@
 # LittlePlay Google Play compliance gate — December 21, 2026
 
-This document applies to version 1.2.25 (version code 33), not the signed
+This document applies to version 1.2.26 (version code 34), not the signed
 build 32 already distributed to internal testers.
 
 ## Implemented locally
 
 - Versioned parent acceptance before YouTube access, parent account flows
-  or LAN content editing. The parent creates a local PIN on first launch.
-  Parent settings/content editing require it; it is not proof of legal
-  parental consent or a device-wide control.
+  or LAN content editing. There is no parent PIN: Parent settings and
+  content editing open directly, and LittlePlay relies on adult
+  supervision. Acceptance is not proof of legal parental consent or a
+  device-wide control. The LittlePlay privacy policy and terms are bundled
+  and open inside the app, including on TVs without a browser.
 - Standard YouTube player controls, no touch shield or video overlays,
   explicit playback (cue rather than autoplay), and timer/selection controls
   outside the viewport. Native fullscreen exits upon back, background or timer expiry;
@@ -24,7 +26,7 @@ build 32 already distributed to internal testers.
   third-party data collection/ad suitability.
 - Strict YouTube search parameter, listing and privacy disclosure updates,
   Terms of Use, API 36 and R8 build-property configuration.
-- Optional usage sharing with a parent PIN. Subscriptions remain disabled. Existing subscriptions are not canceled by this change.
+- Optional usage sharing that a parent turns on in timer setup or Parent settings. Subscriptions remain disabled. Existing subscriptions are not canceled by this change.
   Account settings backup remains available when configured.
 
 ## Remaining release blockers / owner verification
@@ -36,8 +38,9 @@ build 32 already distributed to internal testers.
    do not establish approval or guarantee compliance.
 2. **Families:** Determine actual target ages, SDK/ad eligibility including
    YouTube and Google sign-in, content rating, appropriate protections for
-   mixed audiences, and applicable children's privacy consent. A PIN and
-   acknowledgement are not verifiable parental consent.
+   mixed audiences, and applicable children's privacy consent. The
+   acknowledgement is not verifiable parental consent, and with no PIN a
+   child could change timer settings or turn on usage sharing.
 3. **Privacy:** Publish a reachable HTTPS Terms and Privacy Policy; confirm
    the live repository links (including visibility). Document all runtime
    network traffic, review whether backup metadata is refreshed/deleted
@@ -65,9 +68,8 @@ build 32 already distributed to internal testers.
 ## Proposed Play Console app access notes
 
 LittlePlay is a parent-configured in-app timer. Initial setup requires parent
-acceptance of terms and creation of a local PIN (reviewers choose their own).
-Set the watch and break durations. Parent settings requires the selected
-PIN. Add a YouTube show, choose Continue watching, then use the standard
+acceptance of terms. Set the watch and break durations. Parent settings opens
+without a PIN. Add a YouTube show, choose Continue watching, then use the standard
 YouTube play button. Watch the timer finish, verify playback closes, wait
 for the break and confirm the next window. Google sign-in is optional for
 backup; provide a working review account if needed. The review build has
