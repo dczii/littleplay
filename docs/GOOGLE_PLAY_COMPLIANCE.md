@@ -1,6 +1,7 @@
 # LittlePlay Google Play compliance gate — December 21, 2026
 
-This document applies to version 1.2.26 (version code 34), not the signed
+This document applies to versions 1.2.26 (version code 34) and 1.2.27
+(version code 35, which adds optional break music), not the signed
 build 32 already distributed to internal testers.
 
 ## Implemented locally

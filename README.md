@@ -10,6 +10,14 @@ official YouTube app or protect against uninstalling the app, clearing its
 data, or changing the device clock. Standard YouTube controls and links may
 lead to other content or external playback; adult supervision is recommended.
 
+## Version 1.2.27 (Android version code 35, not yet released)
+
+This version adds optional calm music during breaks. It is off by default. A
+parent can turn it on in timer setup, Parent settings or on the break screen,
+and it stops when the break ends or the app leaves the foreground. Like
+1.2.26, it is built with the `touch-tour-store` profile and submitted with the
+`play-internal` profile.
+
 ## Version 1.2.26 (Android version code 34, internal testing)
 
 This version adds the Google Play compliance work: parent acceptance,
