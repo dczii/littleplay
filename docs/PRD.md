@@ -236,6 +236,12 @@ gone.
   `NoPlayableItem` if none; transport/401/quota keep last-known; no crash.
 - **FR10:** No YouTube media files in app storage; no `vnd.youtube`
   launches.
+- **FR11:** A parent can turn break music on in timer setup, Parent settings
+  or on the break screen. It is off by default. Bundled original tracks play
+  only during `Resting` with the app in the foreground, and stop when the
+  break ends. Music never starts or extends a watch window. Streaming from
+  Spotify or YouTube Music is out of scope: Spotify's developer policy bars
+  products targeted to children, and YouTube bars background audio.
 
 ---
 

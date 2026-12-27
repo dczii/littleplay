@@ -19,11 +19,13 @@ import { TouchButton } from "../components/TouchButton";
 import { ScreenHeader, ScreenShell } from "../components/ScreenChrome";
 import { colors, useLayout } from "../../theme/tokens";
 
+import type { BreakMusic } from "../../music/useBreakMusic";
 import { YOUTUBE_TERMS_URL } from "../../compliance/terms";
 import { PolicyViewer, type PolicyKind } from "../components/PolicyViewer";
 
 type Props = {
   sharing?: ReactNode;
+  music: BreakMusic;
   snapshot: TimerSnapshot;
   allowlistCount: number;
   onChangePolicy: (watchMin: number, restMin: number) => string | null;
@@ -59,6 +61,7 @@ export function ParentSettingsScreen(props: Props) {
 
 function TvParentSettings({
   sharing,
+  music,
   snapshot,
   allowlistCount,
   onChangePolicy,
@@ -333,6 +336,12 @@ function TvParentSettings({
             stretch
             onPress={() => setError(onResetCycle())}
           />
+          <TvButton
+            label={music.on ? "Turn break music off" : "Turn break music on"}
+            variant="secondary"
+            stretch
+            onPress={music.toggle}
+          />
           {onRoutines ? <TvButton label="Weekly routines" variant="secondary" stretch onPress={onRoutines} /> : null}
           {onAccount ? <TvButton label={accountLabel} variant="secondary" stretch onPress={onAccount} /> : null}
           {sharing}
@@ -488,6 +497,7 @@ const styles = StyleSheet.create({
 
 function TouchParentSettings({
   sharing,
+  music,
   snapshot,
   allowlistCount,
   onChangePolicy,
@@ -534,6 +544,8 @@ function TouchParentSettings({
                 onChange={(next) => setError(onChangePolicy(next, rest))} />
               <TouchDuration label="Break time" value={rest} max={180} color={colors.green}
                 onChange={(next) => setError(onChangePolicy(watch, next))} />
+              <TouchButton label={music.on ? "Turn break music off" : "Turn break music on"}
+                onPress={music.toggle} />
             </View>
             <View style={touch.card}>
               <Text accessibilityRole="header" style={touch.heading}>Allowed content</Text>

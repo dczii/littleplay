@@ -86,6 +86,7 @@ apps/tv                Expo (CNG) + react-native-tvos
                        modules/device-time        Step 2 — elapsedRealtime + wall + BOOT_COUNT
                        modules/android-identity   Step 3 — package name + signing cert SHA-1
                        modules/youtube-player     Step 4 — WebViewAssetLoader + IFrame host
+                       src/music/                 break music (expo-audio), Resting only
                        src/time/                  deviceTime() adapter
                        src/data/                  expo-sqlite kv + allowlist + catalog
                        src/secure/                expo-secure-store tokens
