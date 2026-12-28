@@ -1,4 +1,5 @@
 import type { AllowlistEntry } from "@littleplay/core";
+import { discoveryEntry, type DiscoverySnapshot } from "../content/discoveryCatalog";
 
 export type BackupTimes = { watch: number; rest: number };
 export type BackupShow = Pick<AllowlistEntry, "id" | "kind" | "title" | "thumbnailUrl" | "source">;
@@ -37,14 +38,24 @@ export function toBackupShows(entries: readonly AllowlistEntry[]): BackupShow[] 
 
 /** Rebuild the local list in account order, keeping what this device already knows about each show. */
 export function restoreShows(
-  shows: readonly BackupShow[], current: readonly AllowlistEntry[], now: number,
+  shows: readonly BackupShow[], current: readonly AllowlistEntry[], now: number, snapshot: DiscoverySnapshot | null = null,
 ): AllowlistEntry[] {
   const known = new Map(current.map((entry) => [entry.id, entry]));
-  return shows.map((show, index) => ({
-    ...(known.get(show.id) ?? { embeddable: null, lastProbedWallMs: null }),
-    ...show,
-    addedAtWallMs: now - shows.length + index,
-  }));
+  return shows.map((show, index) => {
+    const previous = known.get(show.id);
+    const verified = show.source === "Discovery" && show.kind === "Video"
+      ? discoveryEntry(snapshot, show.id, now) : null;
+    // The backup is user-writable. Preserve locally established provenance or
+    // validate against the shared snapshot; never elevate an arbitrary backup ID.
+    const source = show.source === "Discovery" && !verified &&
+      !(previous?.source === "Discovery" && previous.kind === show.kind && show.kind === "Video")
+      ? "ManualUrl" : show.source;
+    return {
+      ...(previous ?? {embeddable: null, lastProbedWallMs: null}), ...show,
+      ...(verified ? {title: verified.title, thumbnailUrl: verified.thumbnailUrl} : {}),
+      source, addedAtWallMs: now - shows.length + index,
+    };
+  });
 }
 
 export function parseShows(value: unknown): BackupShow[] | null {
@@ -61,7 +72,7 @@ export function parseShows(value: unknown): BackupShow[] | null {
       title: typeof show.title === "string" && show.title ? show.title : show.id,
       thumbnailUrl: typeof show.thumbnailUrl === "string" && show.thumbnailUrl.startsWith("https://")
         ? show.thumbnailUrl : null,
-      source: show.source === "Catalog" || show.source === "Account" ? show.source : "ManualUrl",
+      source: show.source === "Catalog" || show.source === "Account" || show.source === "Discovery" ? show.source : "ManualUrl",
     }];
   });
 }

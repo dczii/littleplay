@@ -98,7 +98,9 @@ A manual `update public.app_release` is overwritten by the next run.
 
 ## Popular and New YouTube catalog (Phase 1)
 
-See [the three-phase plan](../docs/POPULAR_NEW_CATALOG_PLAN.md). The shared catalog is independent of subscription/account state. This backend is not wired into native or HTML pickers until Phases 2 and 3.
+See [the three-phase plan](../docs/POPULAR_NEW_CATALOG_PLAN.md). The shared catalog is independent of subscription/account state. The native picker is wired in Phase 2; HTML integration is planned in Phase 3. The existing LittlePlay production project has the catalog schema, refresh function and credentials configured; first live refresh succeeded with 10 Popular and 10 New, and anonymous REST reads are verified.
+
+**Existing LittlePlay deployment (2026-12-28):** the schema and function are deployed and the owner approved Ms Rachel, PBS KIDS, Sesame Street, and Super Simple Play with Caitie. The first refresh was successful on December 28 at 09:46 UTC (17:46 PHT), returning 10 items per tab in 17 YouTube API requests. For future activation or rotation, after creating a new Google Cloud key restricted to YouTube Data API v3, run `bash scripts/activate-youtube-catalog.sh` from the repository root in an authenticated Supabase CLI terminal, or use the Supabase Edge Function Secrets and Vault dashboards. The script checks the exact project target, prompts privately for the key, creates a matching scheduler secret and configures Vault, then requests the first refresh. It never runs `db push`, and does not reuse the Android key. Do not share credentials or verbose SQL logs.
 
 ### Configuration (test project first)
 

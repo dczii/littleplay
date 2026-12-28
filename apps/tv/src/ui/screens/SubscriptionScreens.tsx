@@ -77,7 +77,7 @@ export function ParentSignInScreen({ backup, pair, signIn, startupError, onBack,
       subtitle={backup ? "Save your times and shows with Google" : "Use your Google account to access your trial and purchases."}
       status={status || startupError || undefined} onBack={onBack}>
       {backup ? <Detail>Sign-in is optional. LittlePlay backs up your watch and break times and your chosen shows. Everything else stays on this device.</Detail> : null}
-      {enrollmentNotice ? <Detail>Enrollment uses the built-in show list. Your saved custom shows stay on this device.</Detail> : null}
+      {enrollmentNotice ? <Detail>Enrollment uses the shared video catalog. Your saved custom shows stay on this device.</Detail> : null}
       {pair ? (
         <View style={{ gap: s(12) }}>
           <View style={[styles.qr, { padding: s(10) }]}>
@@ -102,8 +102,8 @@ export function TrialScreen({ onStart, onSkip, onBack }: {
   const { run, busy, status } = useAction();
   return (
     <Frame title="Try LittlePlay for 7 days" onBack={onBack} status={status}>
-      <Detail>Set different watch and break times for weekdays and weekends. Pick from the built-in shows.</Detail>
-      <Detail>The trial starts when you choose Start. After seven days, the basic timer and built-in shows stay available. No payment details or automatic charge.</Detail>
+      <Detail>Set different watch and break times for weekdays and weekends. Pick from Popular and New videos.</Detail>
+      <Detail>The trial starts when you choose Start. After seven days, the basic timer and shared video catalog stay available. No payment details or automatic charge.</Detail>
       <TvButton label={busy ? "Starting…" : "Start 7-day trial"} disabled={busy} onPress={() => void run(onStart)} />
       <TvButton label="Use basic" variant="secondary" disabled={busy} onPress={onSkip} />
     </Frame>

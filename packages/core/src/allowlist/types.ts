@@ -1,6 +1,6 @@
 export type AllowlistKind = "Video" | "Playlist";
 
-export type AllowlistSource = "Account" | "ManualUrl" | "Catalog";
+export type AllowlistSource = "Account" | "ManualUrl" | "Catalog" | "Discovery";
 
 export type AllowlistEntry = {
   id: string;

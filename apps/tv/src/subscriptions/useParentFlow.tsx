@@ -3,7 +3,7 @@ import { AppState } from "react-native";
 import { validatePolicy } from "@littleplay/core";
 import type { SessionApi } from "../app/session";
 import { deviceTime } from "../time/deviceTime";
-import { enrollmentKey, hasFreeTrial, hasRoutines, readLocal, routineKey, type WeeklyRoutine } from "./access";
+import { enrollmentKey, hasRoutines, readLocal, routineKey, type WeeklyRoutine } from "./access";
 import { useBackup } from "./useBackup";
 import { phoneBackupEnabled, subscriptionConfig, subscriptionsEnabled } from "./config";
 import { useSubscription } from "./useSubscription";
@@ -24,7 +24,6 @@ export function useParentFlow(session: SessionApi) {
   const fresh = snapshot?.phase === "Setup";
   const catalogOnly = Boolean(owner);
   const now = deviceTime();
-  const catalogAvailable = !catalogOnly || hasFreeTrial(subscription.check, now);
   const premium = subscriptionsEnabled && hasRoutines(subscription.check, now);
   const undecided = Boolean(account && kv && !kv.get("subscriptions.trial_choice." + account));
   const offeredTrial = undecided && subscription.check &&
@@ -185,7 +184,7 @@ export function useParentFlow(session: SessionApi) {
   }
 
   return {
-    panel, panelKey: screenRoute, catalogOnly, catalogAvailable, premium,
+    panel, panelKey: screenRoute, catalogOnly, premium,
     loading: subscriptionsEnabled && subscription.loading && fresh,
     canBack: Boolean(route), back, openSettings, openManageContent,
     openAccount: subscriptionsEnabled || (subscriptionConfig.url && subscriptionConfig.key)

@@ -23,6 +23,19 @@ describe("child-facing playback status verification", () => {
     expect(result.definitiveSkipIds).toEqual(new Set(["unknown"]));
     expect(result.next?.videoId).toBe("kids");
   });
+  it("requires current made-for-kids, public and embeddable status for dynamic catalog picks", async () => {
+    const items = ["kids", "general", "unlisted", "unknownEmbed"].map(id => ({...entry(id), source: "Discovery" as const}));
+    const result = await expandAndPickNext(items, null, auth, "key", {fetchImpl: async () => Response.json({items: [
+      {id: "kids", status: {privacyStatus: "public", embeddable: true, madeForKids: true}},
+      {id: "general", status: {privacyStatus: "public", embeddable: true, madeForKids: false}},
+      {id: "unlisted", status: {privacyStatus: "unlisted", embeddable: true, madeForKids: true}},
+      {id: "unknownEmbed", status: {privacyStatus: "public", madeForKids: true}},
+    ]})});
+    expect(result.status).toBe("ok");
+    if (result.status !== "ok") return;
+    expect(result.definitiveSkipIds).toEqual(new Set(["general", "unlisted", "unknownEmbed"]));
+    expect(result.next?.videoId).toBe("kids");
+  });
   it("does not fall back to unverified playback when the API is unavailable", async () => {
     const result = await expandAndPickNext([entry("kids")], null, auth, "key", {
       fetchImpl: async () => { throw new Error("offline"); },

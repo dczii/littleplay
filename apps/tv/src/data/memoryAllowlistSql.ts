@@ -49,6 +49,10 @@ export function createAllowlistMemorySql(): SqlExecutor {
         entries.set(row.id, row);
         return;
       }
+      if (s.startsWith("DELETE FROM yt_catalog_cache WHERE")) {
+        catalog.delete(String(params[0]));
+        return;
+      }
       if (s.includes("INSERT INTO yt_catalog_cache")) {
         catalog.set(String(params[0]), {
           payload_json: String(params[1]),

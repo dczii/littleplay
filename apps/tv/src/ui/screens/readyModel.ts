@@ -36,10 +36,10 @@ export function readyCopy(block: ReadyBlock, touch: boolean, catalogOnly: boolea
       return {
         title: "Nothing to watch yet.",
         sub: catalogOnly
-          ? "Add built-in shows in Manage playlists to start watching."
+          ? "Add videos in Manage playlists to start watching."
           : touch
-            ? "Add built-in shows or search YouTube in Manage playlists."
-            : "Add built-in shows in Manage playlists, or scan the code in Parent settings to add YouTube links.",
+            ? "Browse Popular and New or search YouTube in Manage playlists."
+            : "Add videos in Manage playlists, or scan the code in Parent settings to add YouTube links.",
         action: "Add videos",
       };
     case "plan":

@@ -1,6 +1,6 @@
 # Popular and New default YouTube catalog — three-phase plan
 
-**Status:** Phase 1 backend source and automated tests implemented; live deployment, approved channel IDs and quota verification pending. Phases 2 and 3 remain planned.
+**Status:** Phase 1 source committed and pushed (`bcc6b03`, `feature/youtube-catalog-phase-1`); schema and refresh Edge Function deployed to the existing LittlePlay Supabase project, first live catalog populated and anonymous REST access verified; Phase 2 native integration code complete and locally verified, device interaction verification pending. Phase 3 remains planned.
 
 ## Goal and scope
 
@@ -10,7 +10,7 @@ Offer parents two default video discovery tabs, **Popular (10)** and **New (10)*
 - New: most recent eligible uploads from approved channels.
 - Cards display thumbnail, title, channel and selection state. Support multiple selections, removal, and saving using the existing flows. Switching tabs must not lose selections; selected videos remain visible even after leaving the daily catalog.
 - Aim for 10 unique videos per tab. Show fewer if there are not enough verified videos, never pad with unapproved videos. Prefer 20 distinct choices when possible without misrepresenting ranking; a video may appear in both tabs if it legitimately meets both rankings, but can be selected only once.
-- Keep the existing bundled shows as a separate fallback, rather than falsely labeling them as new or popular. Existing user selections and custom-content permissions remain intact.
+- Keep the existing bundled shows only as a clearly labelled starter-video recovery section in Popular when there are no verified results; no standalone Built-in tab. Never label them as live rankings. Existing user selections and custom-content permissions remain intact.
 - Feature applies to content discovery by parents; it is not a child-safe guarantee or a substitute for supervision.
 
 ## Phase 1 — Shared YouTube catalog and Supabase foundation
@@ -30,6 +30,21 @@ Offer parents two default video discovery tabs, **Popular (10)** and **New (10)*
 
 **Phase 1 exit criteria:** Both tabs return up to 10 validated items; shared snapshot reads work without sign-in; anonymous writes and non-scheduler refresh calls fail; a refresh failure does not overwrite the last good data; API keys remain server-side; approved channels and live quota are confirmed. No app UI release yet.
 
+### Phase 1 implementation record (2026-12-28)
+
+- Commit `bcc6b03415a78c01a7bb693abfcfc8c7f8662485`, pushed to `origin/feature/youtube-catalog-phase-1`. Existing unrelated working-tree changes were not included; local `main` and `origin/main` had diverged.
+- Added `supabase/functions/_shared/youtubeCatalog.ts`, `catalogRefresh.ts`, and `youtube-catalog-refresh/index.ts`: approved 1–8 channel IDs, bounded one-page discovery, batch metadata validation, independent rankings and authenticated scheduler. No implicit allowlist or key.
+- Added `20261228083420_youtube_catalog.sql` (renamed during deployment to `20261228093413_youtube_catalog.sql`): atomic versioned public snapshot, RLS for anon/authenticated reads, service-only refresh state and RPCs, hourly cron tick with 24-hour success interval and four-hour failure backoff, seven-day stale expiry and cleanup. Added configuration/setup documentation in `supabase/README.md`.
+- Verified strict TypeScript compilation and seven mocked backend tests via a Node/TypeScript test harness. Added 22 database assertions; Supabase CLI execution was blocked and Docker access denied, so PostgreSQL integration, live YouTube quota/content, anonymous REST reads, scheduler and deployment verification were pending at that time. No production changes were applied in the original source-only commit; see deployment record below.
+- Initial activation required owner-approved channel IDs, server API key, scheduler secret and Vault setup. Do not fabricate results or enable public app rollout before live validation.
+
+### Phase 1 deployment record (2026-12-28)
+
+- Owner approved activation on the existing LittlePlay project (`makgzskniglyqephoexg`) and the first four eligible channel IDs: Ms Rachel (`UCG2CL6EUjG8TVT1Tpl9nJdg`), PBS KIDS (`UCrNnk0wFBnCS1awGjq_ijGQ`), Sesame Street (`UCoookXUzPciGrEZEXmh4Jjg`), Super Simple Play with Caitie (`UCxG6Tbopv4XcHfem65bgFeg`). No broadened search, and individual video eligibility remains mandatory.
+- Applied only the catalog migration and deployed `youtube-catalog-refresh` version 1. Supabase assigned migration version `20261228093413`; aligned the local migration filename (identical SQL) with the deployed history. Two scheduled jobs are registered. Verified both catalog tables exist, RLS is enabled, both anon/authenticated can read and cannot write, and unprivileged roles cannot call the claim/publish RPCs. No new catalog-specific security advisor warnings. Existing unrelated warnings were not changed.
+- Configured the approved channel list, dedicated server YouTube API key (owner entered in Supabase secrets), and matching scheduler secret in Edge secrets and Vault. The optional `scripts/activate-youtube-catalog.sh` is syntax-checked and available for future CLI setup; dashboard setup was used instead when the local CLI would not start. No Android credential was reused.
+- First live refresh succeeded at 2026-12-28 09:46:54 UTC (17:46:54 Philippine time): 10 Popular and 10 New, 17 upstream API requests. Verified all 20 entries are distinct, made-for-kids and embeddable from approved channels, and all 20 thumbnail URLs passed the exact native app snapshot validator. Anonymous Data API request with the publishable key returned HTTP 200 with one snapshot and both 10-item lists. An unauthorized refresh returned HTTP 401. Lease cleared; next eligible attempt 2026-12-29 09:46:54 UTC, hourly cron tick thereafter. Actual scheduled execution and Fold interaction/playback remain to be verified.
+
 ## Phase 2 — Native app integration and all-tier access
 
 **Deliverable:** Popular/New tabs in the native setup and Parent Settings content picker on phone, tablet and Android TV, verified against the shared catalog.
@@ -42,6 +57,42 @@ Offer parents two default video discovery tabs, **Popular (10)** and **New (10)*
 6. Test legacy/signed-out, free/expired trial, active trial, active paid, expired paid and subscription-disabled modes. Test tab switching, selection persistence, save/remove, duplicate handling, offline/retry, old selections, playback validation, timers, Android Back and TV D-pad focus. Run `pnpm --filter tv typecheck`, `pnpm --filter tv lint` and `pnpm --filter tv test`; verify Android phone/tablet and TV emulator/physical device. Use internal builds only until HTML parity in Phase 3.
 
 **Phase 2 exit criteria:** All native devices show both tabs from the same snapshot, users can add or remove validated videos and play only selected content without purchase, selections survive refresh/restart/tier changes, and tier/remote regression tests pass. No release that leaves the HTML page behind.
+
+### Phase 2 implementation record (2026-12-28)
+
+- Added the native read-only shared catalog client, strict snapshot/thumbnail validation, SQLite cache, one-hour client cache check for fresh data, retry/stale/empty states, seven-day expiry and invalidation on an authoritative empty response. No user ID, signed-in session or server YouTube key is needed for catalog reads.
+- Updated the setup and Manage playlists picker: Popular and New (up to ten each), Selected (including older picks), and Search only on touch devices with existing custom-content access. Responsive phone/foldable/tablet grid and TV focus styles reuse LittlePlay's theme. One draft preserves selections between tabs; Save applies only explicit edits, validates new discovery IDs against the cached shared snapshot and protects unrelated/concurrent phone edits.
+- Introduced trusted local `Discovery` provenance, separate from bundled and manual picks. Enrolled catalog-only filtering includes validated Discovery picks after trial expiry and across free/paid statuses; basic playback no longer depends on active trial. Existing weekly routine entitlement remains unchanged. Account backup imports only retain Discovery provenance if locally known or present in the validated snapshot; otherwise the video is retained as a manual selection rather than granting catalog-only access from a user-writable backup. Existing phone API list/remove/tune recognizes saved discovery choices, but the HTML picker itself is unchanged until Phase 3.
+- Added a current made-for-kids/public/embeddable check before playback of dynamic picks using the existing Data API validation path. Selected-view metadata refresh reuses feed metadata, probes older saved picks by ID when needed, and clears expired/unavailable metadata without deleting selected IDs. No discovery auto-add, autoplay or timer policy changes.
+- Verified native TypeScript successfully and **131/131** native Vitest tests (24 suites), including new cache, ranking snapshot, trusted selection, concurrency, backup and playback tests. Lint on changed native files completed with no errors (one pre-existing React Hook dependency warning in RootApp). Full project lint still fails on two existing `__dirname` no-undef errors in the unchanged `app.config.js` plus existing warnings. Core functional tests: 57 passed; core boundary wrapper failed because `pnpm` is unavailable in this execution environment, so dependency-cruiser was run directly: negative fixture correctly rejected, actual core source passed. At this initial verification stage the Android build, install and Phase 2 commit were pending; no public app rollout. Existing unrelated changes remained untouched.
+
+### Device test attempt (2026-12-28)
+
+- Owner confirmed the Fold was connected and listed as `device` by ADB from their Mac Terminal. ADB from this execution session still cannot access the host daemon/USB (sandbox denies its smart-socket listener and USB interface). No device commands succeeded, no app installed, and no settings or data on the phone were changed.
+- Android Metro/Expo export succeeded from the current Phase 2 source (`expo export --platform android`, 1,460 modules, 4.5 MB Hermes bundle). This verifies bundling, not device behavior. The existing Dec 27 debug APK predates Phase 2 and was not installed as a test of the new code.
+- Standalone local APK build attempt (`:app:assembleRelease --offline --no-daemon`, arm64) was blocked by write permission on the Gradle wrapper lock in `~/.gradle`. No new APK generated. A permitted local build/install and authorized screen mirroring or device access are required before the Fold checklist can be completed. If the installed Play app differs in signing certificate, do not uninstall it or clear its data to make a local debug build install.
+
+- Owner-reported local debug build succeeded after setting the Android SDK path and aligning the generated version code. Installation was blocked by a signing certificate mismatch with the existing Play Store app. Configured the local, git-ignored Android debug variant with `applicationIdSuffix ".dev"`, separate display name `LittlePlay Dev`, and `versionNameSuffix "-dev"` so both apps can coexist. Rebuild with `EXPO_TV=1 npx expo run:android --device --app-id com.littleplay.tv.dev` from `apps/tv`. Production app identity/settings are untouched; the debug app starts with separate data. This local Gradle configuration may need restoring after a clean Expo prebuild. The owner subsequently built and installed the separate dev app; the screenshot review below verifies it opened. Direct ADB control remains blocked.
+
+- Follow-up verification: inspected the rebuilt debug APK with `aapt dump badging`; package `com.littleplay.tv.dev`, display name `LittlePlay Dev`, version `1.2.26-dev` (code 34). Re-ran all 131 native tests (24 suites) and `tsc --noEmit` successfully under Node 22. The host sandbox still denies ADB USB and smart-socket access; installation and device behavior are not yet independently verified. Requested owner-authorized screen mirroring for interactive checks.
+
+- Owner-provided unfolded Fold screenshot (2448 × 1848) confirmed the Phase 2 native picker opens with three selected videos; live catalog was unavailable before Phase 1 activation. Reviewed with the design-engineering skill. Removed the standalone Built-in tab at the owner’s request. Kept the existing bundled presets only as a clearly labelled starter-video recovery section within Popular when no verified popular results are available (not represented as rankings), preserving free/offline setup and previous choices. Consolidated header/navigation, segmented tabs, measured responsive card grid, always-visible selection affordances, fixed selection/save footer, accessible focus/press feedback, and loading/retry/empty/thumbnail-failure states. Updated native setup/ready/subscription copy to refer to the shared catalog. Phase 3 HTML changes remain pending. Redesign verification: 141/141 native tests in 25 suites passed, including 10 new grid/recovery cases; TypeScript and changed-file ESLint passed. The fresh Fold screenshot was reviewed below; actual interaction testing remains pending.
+
+- Follow-up: inspected the redesigned unfolded Fold screenshot. The standalone Built-in tab is gone, four-column starter-video grid and three selected-item markers render, and the save footer stays fixed as the grid scrolls. At the time of the screenshot, `Catalog temporarily unavailable` was expected: a read-only check confirmed that the catalog tables and function were absent. Phase 1 was subsequently deployed and populated (see deployment record), and the exact live REST snapshot passed the native validator. The dev app can now fetch the live lists by tapping Retry; this has not yet been visually confirmed on the phone. Native selection/playback, folded layout and all-tier physical testing remain pending.
+
+### Device verification gate — Galaxy Z Fold 8 (owner's phone)
+
+- [ ] Start an authorized ADB session (USB or Wireless debugging), allow the computer's device authorization, and verify the phone is connected. Attempted `adb devices -l` but the current host sandbox denied the ADB server's local socket. Device access is blocked until a permitted ADB connection is available.
+- [x] Owner built and installed the separate local debug package without replacing the production app; verified the picker rendered in the submitted unfolded Fold screenshots.
+- [ ] Test the existing production installation upgrade separately and verify that the Fold displays 10 actual items in each live tab.
+- [ ] Check folded cover and unfolded inner display in the app's supported landscape orientation, resizing/folding while picker is open, tab labels, grid and footer, scrolling, accessibility, Back, Search restriction, no clipped cards and no lost drafts.
+- [ ] Select multiple videos across Popular/New (and starter recovery when catalog unavailable), verify a duplicate across tabs counts once, remove from Selected, save, restart and verify persistence, refresh/feed failure and retained older selections. Verify explicit Continue, playback checks, timer expiry, break and next Continue.
+- [ ] Verify free/signed-out and simulated enrolled trial/paid/expired states in a test build (production subscription rollout remains disabled); verify actual TV remote D-pad and tablet separately before Phase 2 exit. Use an approved test-project feed; do not populate production with fixture videos.
+
+### Phase 2 pre-commit verification (2026-12-28)
+
+- Re-ran all 141 native tests (25 suites) and TypeScript checks successfully. Changed-file ESLint: zero errors, one pre-existing React Hook dependency warning in `RootApp.tsx`. Core functional suite: 57/57 passed; core dependency-cruiser check passed (34 modules). Activation script Bash syntax verified; live configuration was completed through the dashboard instead.
+- Commit scope: native discovery/catalog-only access, picker redesign and related tests/copy, backend activation documentation, optional activation script, and migration-history filename alignment. Separate playback UI/controller and analytics changes are intentionally excluded. No app release or Phase 3 HTML changes.
 
 ## Phase 3 — TV HTML paired-phone interface, parity and release
 
@@ -68,4 +119,4 @@ Offer parents two default video discovery tabs, **Popular (10)** and **New (10)*
 
 ## Decisions before implementation
 
-Approve the initial official channel allowlist, confirm the project has an appropriate server-side YouTube API key and quota, and confirm the production Supabase environment for the scheduled catalog refresh. The daily refresh and bundled fallback are defaults. Phase 1 source is implemented, but live API calls and infrastructure changes have not been performed. See [backend setup and verification](../supabase/README.md#popular-and-new-youtube-catalog-phase-1).
+Approve the initial official channel allowlist, confirm the project has an appropriate server-side YouTube API key and quota, and confirm the production Supabase environment for the scheduled catalog refresh. The daily refresh and bundled fallback are defaults. Phase 1 schema and function are deployed, credential configuration is complete, and the first live API refresh and anonymous REST verification succeeded. See [backend setup and verification](../supabase/README.md#popular-and-new-youtube-catalog-phase-1).

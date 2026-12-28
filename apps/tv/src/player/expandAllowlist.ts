@@ -49,6 +49,7 @@ export async function expandAndPickNext(
 ): Promise<ExpandResult> {
   const expanded: ExpandedVideoId[] = [];
   const definitiveSkipIds = new Set<string>();
+  const discoveryIds = new Set(entries.filter(entry => entry.source === "Discovery").map(entry => entry.id));
 
   for (const entry of entries) {
     if (entry.kind === "Video") {
@@ -114,7 +115,8 @@ export async function expandAndPickNext(
       };
       const outcome = classifyVideoProbe(probe);
       // Privacy Enhanced Mode is used for every verified video. Unknown status cannot play.
-      if (outcome.kind === "definitive" || m.madeForKids === null) {
+      if (outcome.kind === "definitive" || m.madeForKids === null ||
+          (discoveryIds.has(m.id) && (m.madeForKids !== true || m.embeddable !== true || m.privacyStatus !== "public"))) {
         definitiveSkipIds.add(m.id);
       }
     }

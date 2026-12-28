@@ -71,6 +71,19 @@ export class AllowlistRepository {
     }
   }
 
+  /** Atomically apply a picker draft's explicit edits without replacing the live list. */
+  applyEdits(removeIds: readonly string[], upserts: readonly AllowlistEntry[]): void {
+    this.db.exec("BEGIN");
+    try {
+      for (const id of removeIds) this.remove(id);
+      for (const entry of upserts) this.upsert(entry);
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
   /** Replace rows of one source and leave every other source in place. */
   replaceSource(source: AllowlistSource, entries: readonly AllowlistEntry[]): void {
     const keep = this.list().filter((entry) => entry.source !== source);
@@ -110,7 +123,7 @@ export class AllowlistRepository {
     this.db.run("DELETE FROM allowlist_entries WHERE id = ?", [id]);
   }
 
-  getCatalog(kind: "playlists" | "subscriptions"): {
+  getCatalog(kind: "playlists" | "subscriptions" | "discovery"): {
     payloadJson: string;
     fetchedAtWallMs: number;
   } | null {
@@ -125,8 +138,12 @@ export class AllowlistRepository {
     };
   }
 
+  deleteCatalog(kind: "discovery"): void {
+    this.db.run("DELETE FROM yt_catalog_cache WHERE kind = ?", [kind]);
+  }
+
   setCatalog(
-    kind: "playlists" | "subscriptions",
+    kind: "playlists" | "subscriptions" | "discovery",
     payloadJson: string,
     fetchedAtWallMs: number,
   ): void {

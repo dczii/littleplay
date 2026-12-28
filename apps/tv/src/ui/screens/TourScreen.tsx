@@ -73,7 +73,7 @@ export function TourScreen({ step, onStep, onDismiss, catalogOnly }: Props) {
     {
       title: "Choose what plays",
       body: catalogOnly
-        ? "After setting the timers, pick shows from the built-in collection. Choose the shows you want to start with."
+        ? "After setting the timers, browse Popular and New in Choose playlists. Select the videos you want to start with."
         : Platform.isTV
           ? "Scan the code on the timer setup screen with a phone on the same Wi-Fi to add YouTube links. You can also add shows in Parent settings."
           : "After saving your timers, open Parent settings and select Add a channel to choose the videos to start with.",

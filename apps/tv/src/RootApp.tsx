@@ -48,8 +48,8 @@ function AcceptedApp({ session }: { session: SessionApi }) {
   const showingLaunch = !session.bootError &&
     (!session.snapshot || !launchFinished || parent.loading);
   const entries = useMemo(() => parent.catalogOnly
-    ? parent.catalogAvailable ? filterPresetEntries(session.allowlistEntries) : []
-    : session.allowlistEntries, [parent.catalogAvailable, parent.catalogOnly, session.allowlistEntries]);
+    ? filterPresetEntries(session.allowlistEntries)
+    : session.allowlistEntries, [parent.catalogOnly, session.allowlistEntries]);
   const player = usePlayerSession();
   const playback = usePlaybackController({
     phase: session.snapshot?.phase,
@@ -141,7 +141,7 @@ function AcceptedApp({ session }: { session: SessionApi }) {
     );
   }
 
-  const mustChoose = parent.catalogOnly && parent.catalogAvailable && !session.showSettings &&
+  const mustChoose = parent.catalogOnly && !session.showSettings &&
     session.snapshot.phase === "AwaitingConfirmation" && entries.length === 0;
   const showChoose = session.contentRoute === "choose" || mustChoose;
   const sharing = analyticsAvailable ? (
@@ -168,13 +168,12 @@ function AcceptedApp({ session }: { session: SessionApi }) {
   );
   const choose = showChoose && session.allowlistRepo ? (
     <ChooseContentScreen
-      key={`${parent.catalogOnly ? "enrolled" : "legacy"}-${parent.catalogAvailable}`}
+      key={parent.catalogOnly ? "enrolled" : "legacy"}
       allowlist={session.allowlistRepo}
       mode={mustChoose ? "wizard" : "manage"}
       onSaved={session.onPlaylistsUpdated}
       onBack={mustChoose ? undefined : session.closeContent}
       catalogOnly={parent.catalogOnly}
-      catalogAvailable={parent.catalogAvailable}
     />
   ) : null;
 
@@ -211,7 +210,10 @@ function AcceptedApp({ session }: { session: SessionApi }) {
         sharing={sharing}
         onSave={(watchMin, restMin) => {
           const error = session.completeSetup(watchMin, restMin);
-          if (!error && showingTouchTour) session.dismissTour();
+          if (!error) {
+            if (showingTouchTour) session.dismissTour();
+            if (!parent.catalogOnly) session.openChoose();
+          }
           return error;
         }}
         tour={showingTouchTour ? {
@@ -231,7 +233,6 @@ function AcceptedApp({ session }: { session: SessionApi }) {
       <ReadyScreen
         snapshot={session.snapshot}
         allowlistEmpty={entries.length === 0}
-        trialEnded={parent.catalogOnly && !parent.catalogAvailable}
         catalogOnly={parent.catalogOnly}
         continueBusy={playback.ui.continueBusy}
         noPlayable={playback.ui.noPlayableOnConfirm}
