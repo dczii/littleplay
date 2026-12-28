@@ -23,7 +23,7 @@ import { discoveryEntry } from "../../content/discoveryCatalog";
 import { useDiscoveryCatalog } from "../../content/useDiscoveryCatalog";
 import { refreshDiscoveryMetadata } from "../../content/refreshDiscoveryMetadata";
 import { youtubeConfig } from "../../youtube/client";
-import { hasSelectionChanges, saveSelectionDraft, selectionFrom } from "../../content/selectionDraft";
+import { hasSelectionChanges, rebaseSelection, saveSelectionDraft, selectionFrom } from "../../content/selectionDraft";
 import type { ShowCard } from "../../phone/linkHandler";
 import { pickerGridLayout, showStarterPicks } from "../../content/catalogPickerLayout";
 
@@ -33,6 +33,8 @@ function posterUrl(url: string): string {
 
 type Props = {
   allowlist: AllowlistRepository;
+  /** Changes when the paired phone or a backup edits the list. */
+  liveEntries: AllowlistEntry[];
   onSaved: (entries: AllowlistEntry[]) => void;
   onBack?: () => void;
   catalogOnly?: boolean;
@@ -122,7 +124,7 @@ const TABS: {id: CatalogTab; label: string}[] = [
   {id: "popular", label: "Popular"}, {id: "new", label: "New"}, {id: "selected", label: "Selected"},
 ];
 
-export function ChooseContentScreen({ allowlist, onSaved, onBack, catalogOnly = false, mode = "wizard" }: Props) {
+export function ChooseContentScreen({ allowlist, liveEntries, onSaved, onBack, catalogOnly = false, mode = "wizard" }: Props) {
   const { s, width, height, safeX } = useLayout();
   const touch = !Platform.isTV;
   const compact = touch && height < 500;
@@ -131,8 +133,16 @@ export function ChooseContentScreen({ allowlist, onSaved, onBack, catalogOnly = 
   const spacing = touch ? (compact ? 8 : 14) : s(16);
   const titleSize = touch ? (compact ? 20 : 26) : s(44);
   const smallTextSize = touch ? 13 : s(18);
-  const [initial] = useState(() => selectionFrom(allowlist.list(), catalogOnly));
-  const [draft, setDraft] = useState(() => new Map(initial));
+  const [selection, setSelection] = useState(() => {
+    const initial = selectionFrom(allowlist.list(), catalogOnly);
+    return {initial, draft: new Map(initial)};
+  });
+  const [seenEntries, setSeenEntries] = useState(liveEntries);
+  if (seenEntries !== liveEntries) {
+    setSeenEntries(liveEntries);
+    setSelection(prev => rebaseSelection(prev, liveEntries, catalogOnly));
+  }
+  const {initial, draft} = selection;
   const [tab, setTab] = useState<CatalogTab>("popular");
   const [saveError, setSaveError] = useState("");
   const feed = useDiscoveryCatalog(allowlist);
@@ -147,13 +157,13 @@ export function ChooseContentScreen({ allowlist, onSaved, onBack, catalogOnly = 
     let active = true;
     void refreshDiscoveryMetadata(allowlist, feed.snapshot, youtubeConfig().apiKey).then(changed => {
       if (!active || !changed.length) return;
-      setDraft(prev => {
-        const next = new Map(prev);
+      setSelection(prev => {
+        const next = new Map(prev.draft);
         for (const entry of changed) {
           const existing = next.get(entry.id);
           if (existing?.source === "Discovery" && existing.addedAtWallMs === entry.addedAtWallMs) next.set(entry.id, entry);
         }
-        return next;
+        return {...prev, draft: next};
       });
     }).catch(() => {/* Metadata refresh never prevents selection or saving. */});
     return () => { active = false; };
@@ -166,11 +176,11 @@ export function ChooseContentScreen({ allowlist, onSaved, onBack, catalogOnly = 
     }
     setSaveError("");
     analytics.action(draft.has(id) ? "content.remove" : "content.add");
-    setDraft(prev => {
-      const next = new Map(prev);
+    setSelection(prev => {
+      const next = new Map(prev.draft);
       if (next.has(id)) next.delete(id);
       else if (entry) next.set(id, entry);
-      return next;
+      return {...prev, draft: next};
     });
   }
 

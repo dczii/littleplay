@@ -13,6 +13,8 @@
 
 For families enrolled in the new experience, basic access includes the built-in shows and one watch/break timer. The trial adds a preview of **weekly routines** so a parent can set different watch and break lengths for school days and weekends. All paid durations unlock the same routines. Expiry restores the basic timer for the next cycle and retains the saved routine for renewal. The current watch or break finishes under the policy that started it.
 
+**Update, 2026-12-28:** the catalog for every tier now also includes the shared Popular and New lists, on the app and the paired phone. Where this plan says "built-in shows" or "built-in catalog", read it as the bundled shows plus those lists. The limits on search, links and imports still apply. See [the catalog plan](POPULAR_NEW_CATALOG_PLAN.md).
+
 During the trial, parents can select and remove built-in shows. YouTube search, manual links, channel lookup and connected-library imports are unavailable on both the app and the paired phone. Treat subscriber-only YouTube discovery as a separate launch decision. For the first release, the proposed paid benefit is scheduling, with the same built-in catalog for all enrolled families. If YouTube approves paid API access in writing, custom discovery and imports can be added to the paid plans. Embedded playback stays free. [YouTube developer policies, sections III.F and III.G](https://developers.google.com/youtube/terms/developer-policies)
 
 ## Views and navigation

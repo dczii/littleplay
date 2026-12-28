@@ -1,6 +1,6 @@
 # Popular and New default YouTube catalog — three-phase plan
 
-**Status:** Phase 1 source committed and pushed (`bcc6b03`, `feature/youtube-catalog-phase-1`); schema and refresh Edge Function deployed to the existing LittlePlay Supabase project, first live catalog populated and anonymous REST access verified; Phase 2 native integration code complete and locally verified, device interaction verification pending. Phase 3 remains planned.
+**Status:** Phase 1 source committed and pushed (`bcc6b03`, `feature/youtube-catalog-phase-1`); schema and refresh Edge Function deployed to the existing LittlePlay Supabase project, first live catalog populated and anonymous REST access verified; Phase 2 native integration code complete and locally verified, device interaction verification pending. Phase 3 phone page code complete, committed on the same branch, and tested locally in a browser against the live catalog; paired TV testing, internal release build and rollout pending.
 
 ## Goal and scope
 
@@ -106,6 +106,24 @@ Offer parents two default video discovery tabs, **Popular (10)** and **New (10)*
 6. Build the Android app including the updated native phone-link HTML asset. Increment app version according to the release process; use an Expo/EAS internal build and test on phone, tablet and actual Android TV. Apply Supabase schema and scheduled job before enabling the feature. Confirm real 24-hour refresh, no quota spike, public reads, and feature fallback. Roll out behind a reversible feature switch, with a return to the original bundled catalog if needed; retain parental selections. Ship publicly only after HTML/native parity is verified.
 
 **Phase 3 exit criteria:** Free, trial and paid TV users can open the paired HTML page, choose from the same Popular and New lists, add/remove selections and see the results on the TV, without account/payment restrictions or exposed secrets. Native and HTML device matrix, refresh, security and playback tests pass; internal build verified before public rollout.
+
+### Phase 3 implementation record (2026-12-28)
+
+- **TV endpoint.** `GET /api/presets` now answers every tier, including legacy and signed-out users. It returns `version`, `fetchedAt`, `status`, `popular[]` and `new[]`, and still returns the bundled shows in `cards[]` with their original shape. It reads the same cached snapshot as the TV picker. Phones asking together share one request, and a slow network gets the saved catalog after 5 seconds, inside the phone server's 8-second limit.
+- **Adding.** `PUT /api/presets` takes only a video ID (and the catalog version the page was showing). Title, thumbnail and provenance come from the TV's snapshot. Repeats change nothing. Unknown IDs get 400; an ID that is missing because the page's list is out of date gets 409 with `refresh: true`, and the page reloads its lists. Paste, search and library stay blocked for catalog-only families.
+- **Phone page.** One "Browse Popular and New" button for all tiers opens the lists in tabs, with Add/Remove per card, a stale notice, Retry, and labelled starter videos when Popular is empty. Adding a video shown in both tabs marks it in both. Search and paste stay available where custom content is allowed. `PhoneLinkServer.kt` already routed this path, so pairing and server code are unchanged.
+- **Sync.** The page re-reads the TV's list every 4 seconds. An open TV picker now shows phone edits as they arrive and keeps the parent's unsaved edits.
+- **Off switch.** Build with `DISCOVERY_CATALOG_ENABLED=false` to return both pickers to the bundled shows. Saved selections stay. For installed apps, see the server steps in [the backend README](../supabase/README.md#turning-the-catalog-off).
+- **Analytics.** Catalog picks made on the phone are counted as built-in, matching the TV picker. `ChooseContentScreen` and `selectionDraft` gained the live update; no privacy or terms text needed changing for this phase.
+- **Verified.** 153/153 native tests in 26 suites, TypeScript, and lint on changed files (no errors, one existing `RootApp.tsx` warning). The page was run in a desktop browser at 375 and 320 px wide against the real TV handler and the live production snapshot (10 Popular, 10 New): add, remove, double tap, tab switching, arrow keys, focus return, an edit from another device, outdated and forged picks, offline fallback, retry, the off switch, a change to catalog-only mode, and HTML in a title.
+- **Android build.** A local arm64 debug APK builds, and the page inside it matches the source file. It has not been installed or run on a device.
+
+### Phase 3 remaining before release
+
+- [ ] Pair a real Android phone and a real iPhone with an actual TV over local Wi-Fi. Check adding, removing, reconnecting and two phones at once, and that picks appear on the TV and play through the normal timer.
+- [ ] Finish the Phase 2 device checks above (Fold, tablet, TV remote).
+- [ ] Confirm the scheduled 24-hour refresh ran (due from 2026-12-29 09:46:54 UTC) and check quota use.
+- [ ] Increase the app version, make the internal build and test it before any public rollout.
 
 ## API documentation
 

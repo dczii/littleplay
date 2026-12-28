@@ -25,6 +25,8 @@ module.exports = ({ config }) => {
       analyticsEnabled: process.env.ANALYTICS_ENABLED !== "false",
       // Paid routines remain unavailable until YouTube monetization review.
       subscriptionsEnabled: false,
+      // Popular and New. Set to "false" to go back to the bundled shows only.
+      discoveryCatalogEnabled: process.env.DISCOVERY_CATALOG_ENABLED !== "false",
       supabaseUrl: process.env.SUPABASE_URL ?? "",
       supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY ?? "",
       googleParentWebClientId: process.env.GOOGLE_PARENT_WEB_CLIENT_ID ?? "",

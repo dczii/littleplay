@@ -45,6 +45,14 @@ describe("shared discovery snapshot", () => {
     expect(await loadDiscoveryCatalog(db, config, {now: () => NOW, fetchImpl, force: true})).toEqual({snapshot: null, status: "empty"});
     expect(readCachedDiscovery(db, NOW)).toBeNull();
   });
+  it("drops the cached catalog without a request when the rollout switch is off", async () => {
+    const db = repo(); db.setCatalog("discovery", JSON.stringify(snapshot), NOW);
+    const fetchImpl = vi.fn(async () => Response.json([snapshot]));
+    expect(await loadDiscoveryCatalog(db, {...config, enabled: false}, {now: () => NOW, fetchImpl, force: true}))
+      .toEqual({snapshot: null, status: "unavailable"});
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(readCachedDiscovery(db, NOW)).toBeNull();
+  });
   it("renders fallback without a configured project and doesn't make a request", async () => {
     const fetchImpl = vi.fn(async () => Response.json([snapshot]));
     expect(await loadDiscoveryCatalog(repo(), {url: "", key: ""}, {now: () => NOW, fetchImpl})).toEqual({snapshot: null, status: "unavailable"});

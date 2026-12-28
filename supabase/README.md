@@ -98,7 +98,7 @@ A manual `update public.app_release` is overwritten by the next run.
 
 ## Popular and New YouTube catalog (Phase 1)
 
-See [the three-phase plan](../docs/POPULAR_NEW_CATALOG_PLAN.md). The shared catalog is independent of subscription/account state. The native picker is wired in Phase 2; HTML integration is planned in Phase 3. The existing LittlePlay production project has the catalog schema, refresh function and credentials configured; first live refresh succeeded with 10 Popular and 10 New, and anonymous REST reads are verified.
+See [the three-phase plan](../docs/POPULAR_NEW_CATALOG_PLAN.md). The shared catalog is independent of subscription/account state. The native picker (Phase 2) and the paired-phone page (Phase 3) both read it through the TV or device cache; the phone page never contacts Supabase itself. The existing LittlePlay production project has the catalog schema, refresh function and credentials configured; first live refresh succeeded with 10 Popular and 10 New, and anonymous REST reads are verified.
 
 **Existing LittlePlay deployment (2026-12-28):** the schema and function are deployed and the owner approved Ms Rachel, PBS KIDS, Sesame Street, and Super Simple Play with Caitie. The first refresh was successful on December 28 at 09:46 UTC (17:46 PHT), returning 10 items per tab in 17 YouTube API requests. For future activation or rotation, after creating a new Google Cloud key restricted to YouTube Data API v3, run `bash scripts/activate-youtube-catalog.sh` from the repository root in an authenticated Supabase CLI terminal, or use the Supabase Edge Function Secrets and Vault dashboards. The script checks the exact project target, prompts privately for the key, creates a matching scheduler secret and configures Vault, then requests the first refresh. It never runs `db push`, and does not reuse the Android key. Do not share credentials or verbose SQL logs.
 
@@ -131,6 +131,19 @@ See [the three-phase plan](../docs/POPULAR_NEW_CATALOG_PLAN.md). The shared cata
 The scheduled job ticks hourly at minute 17 UTC. It only calls the function when due; the service-only lease makes refreshes no more frequent than every 24 hours after success, with a four-hour backoff after failure, and prevents overlapping quota use. A full successful refresh atomically replaces both lists. Failed/malformed upstream responses leave the previous snapshot unchanged. The separate cleanup job deletes expired snapshots daily at 03:25 UTC. The server never stores viewer or account data, raw YouTube error bodies, or credentials in the catalog or refresh logs. Inspect `cron.job_run_details`, `net._http_response` (avoid displaying queued auth headers), and Edge Function logs for sanitized failure codes and successful request counts.
 
 For approval changes needing immediate replacement, an authorized database administrator can delete the current snapshot and reset `next_attempt_at` **only after** updating the allowlist and ensuring no active refresh lease; then trigger the first refresh again. This avoids continuing to offer removed channels during stale fallback. Normal refreshes cannot bypass backoff.
+
+### Turning the catalog off
+
+For a new build, set `DISCOVERY_CATALOG_ENABLED=false` in the Expo environment. The pickers then offer only the bundled shows.
+
+For apps already installed, an authorized database administrator can stop the refresh and remove the snapshot:
+
+```sql
+select cron.unschedule('littleplay-youtube-catalog-refresh');
+delete from public.youtube_catalog;
+```
+
+Each device drops its saved catalog the next time a picker or the phone page checks, at most one hour after its last check while online. Videos a parent already selected stay selected. To turn it back on, schedule the refresh job again with the command in the catalog migration. If the last refresh was under 24 hours ago, also reset `next_attempt_at`, or wait for it to pass.
 
 ### Verification
 

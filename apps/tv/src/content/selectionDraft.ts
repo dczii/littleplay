@@ -15,6 +15,24 @@ export function hasSelectionChanges(initial: SelectionDraft, draft: SelectionDra
   return initial.size !== draft.size || [...draft].some(([id, entry]) => !samePick(entry, initial.get(id)));
 }
 
+/** Bring an open picker up to date after the phone or a backup changed the list.
+ * The parent's unsaved edits are replayed on top of the live selection, under
+ * the same rules saving uses. */
+export function rebaseSelection(open: {initial: SelectionDraft; draft: SelectionDraft},
+  entries: readonly AllowlistEntry[], catalogOnly: boolean): {initial: SelectionDraft; draft: SelectionDraft} {
+  const live = selectionFrom(entries, catalogOnly), draft = new Map(live);
+  for (const [id, original] of open.initial) {
+    const current = live.get(id);
+    if (!open.draft.has(id) && current && samePick(current, original) &&
+        current.addedAtWallMs === original.addedAtWallMs) draft.delete(id);
+  }
+  for (const [id, entry] of open.draft) {
+    if (samePick(open.initial.get(id), entry)) continue;
+    if (!live.has(id) || entry.source === "Discovery" || entry.source === "Catalog") draft.set(id, entry);
+  }
+  return {initial: live, draft};
+}
+
 /** Only explicit draft edits are performed. Concurrent remote additions/removals
  * and hidden legacy entries remain untouched. Validate new dynamic picks using
  * cache authority at save time, never the UI's submitted metadata. */

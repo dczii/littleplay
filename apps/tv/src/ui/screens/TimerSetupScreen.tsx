@@ -33,8 +33,8 @@ export function TimerSetupScreen({
   const wifiHint = phoneLinkOffline
     ? "Connect to Wi‑Fi"
     : catalogOnly
-      ? "Scan on the same Wi‑Fi to choose built-in shows."
-      : "Same Wi‑Fi. Scan from another device to add or remove YouTube links.";
+      ? "Scan on the same Wi‑Fi to choose Popular and New videos."
+      : "Same Wi‑Fi. Scan from another device to choose videos or add YouTube links.";
   const watch = (
     <DurationStepper
       label="Watch time"
@@ -104,7 +104,7 @@ export function TimerSetupScreen({
             style={[styles.qrCard, { borderRadius: s(8) }]}
             accessibilityLabel={
               catalogOnly
-                ? "QR code to choose built-in shows"
+                ? "QR code to choose Popular and New videos"
                 : "QR code to add YouTube links from another device"
             }
           >

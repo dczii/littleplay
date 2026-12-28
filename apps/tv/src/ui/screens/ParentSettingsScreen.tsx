@@ -251,8 +251,8 @@ function TvParentSettings({
                   {phoneLinkOffline
                     ? "Connect to Wi‑Fi"
                      : catalogOnly
-                      ? "Same Wi‑Fi. Scan to choose built-in shows."
-                      : "Same Wi‑Fi. Scan from another device to add or remove YouTube links."}
+                      ? "Same Wi‑Fi. Scan to choose Popular and New videos."
+                      : "Same Wi‑Fi. Scan from another device to choose videos or add YouTube links."}
                 </Text>
               </View>
               <Divider />
@@ -568,8 +568,8 @@ function TouchParentSettings({
                 <Text style={[touch.detail, touch.qrHint]}>
                   {phoneLinkOffline ? "Connect to Wi-Fi to share the settings link."
                     : phoneUrl ? catalogOnly
-                      ? "Scan on the same Wi-Fi to choose built-in shows."
-                      : "Scan on a device on the same Wi-Fi to manage YouTube links."
+                      ? "Scan on the same Wi-Fi to choose Popular and New videos."
+                      : "Scan on a device on the same Wi-Fi to choose videos and manage YouTube links."
                     : "Preparing the settings link…"}
                 </Text>
               </View>

@@ -15,7 +15,7 @@ export type DiscoveryVideo = {
 };
 export type DiscoverySnapshot = { version: string; fetched_at: string; popular: DiscoveryVideo[]; new: DiscoveryVideo[] };
 export type DiscoveryResult = { snapshot: DiscoverySnapshot | null; status: "ready" | "stale" | "empty" | "unavailable" };
-export type DiscoveryConfig = { url: string; key: string };
+export type DiscoveryConfig = { url: string; key: string; enabled?: boolean };
 
 function obj(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -75,6 +75,11 @@ function result(snapshot: DiscoverySnapshot | null, now: number, empty = false, 
 export async function loadDiscoveryCatalog(repo: AllowlistRepository, config: DiscoveryConfig,
   options: { now?: () => number; fetchImpl?: typeof fetch; force?: boolean } = {}): Promise<DiscoveryResult> {
   const now = options.now ?? Date.now;
+  if (config.enabled === false) {
+    // Rollout switch: drop the cache too, so no older snapshot can approve picks.
+    repo.deleteCatalog("discovery");
+    return result(null, now());
+  }
   const cached = readCachedDiscovery(repo, now());
   const cache = repo.getCatalog("discovery");
   if (!config.url || !config.key) return result(cached, now(), false, true);

@@ -3,6 +3,7 @@ import { validatePolicy } from "@littleplay/core";
 import { AllowlistRepository, migrateAllowlistTables } from "../data/allowlistRepo";
 import { createAllowlistMemorySql } from "../data/memoryAllowlistSql";
 import { PRESET_PLAYLISTS } from "../content/presetPlaylists";
+import * as fixtures from "../content/discoveryFixtures.testdata";
 import {
   findShowCards,
   handleLinkRequest,
@@ -479,7 +480,6 @@ describe("enrolled phone catalog", () => {
     expect(db.list()).toHaveLength(1);
     expect(db.list()[0]).toMatchObject({ id: preset.id, kind: preset.kind, title: preset.title, source: "Catalog" });
     expect((await handleLinkRequest(db, request("PUT", "presets", { id: "custom" }), deps)).status).toBe(400);
-    expect((await handleLinkRequest(db, put, { now })).status).toBe(404);
   });
 
   it("filters legacy rows by catalog ID and kind and preserves hidden selections", async () => {
@@ -531,6 +531,95 @@ describe("enrolled phone catalog", () => {
     });
     expect(response.status).toBe(403);
     expect(db.list()).toHaveLength(0);
+  });
+});
+
+describe("shared catalog on the phone page", () => {
+  const { ID, ID2, NOW, snapshot } = fixtures;
+  const request = (method: string, payload: unknown = {}) =>
+    ({ method, route: "presets", body: JSON.stringify(payload), entryId: "" });
+  const cached = () => {
+    const db = repo();
+    db.setCatalog("discovery", JSON.stringify(snapshot), NOW);
+    return db;
+  };
+
+  it.each([["legacy", undefined], ["enrolled", () => true]])(
+    "gives %s families the same Popular and New lists plus the starter shows", async (_name, catalogOnly) => {
+      const response = await handleLinkRequest(cached(), request("GET"), {
+        now: NOW, catalogOnly, discovery: async () => ({ snapshot, status: "ready" }),
+      });
+      const body = JSON.parse(response.body);
+      expect(body).toMatchObject({ version: snapshot.version, fetchedAt: snapshot.fetched_at, status: "ready" });
+      expect(body.popular).toEqual([{
+        id: ID, kind: "Video", title: "Approved show", detail: "Official channel",
+        thumbnailUrl: `https://i.ytimg.com/vi/${ID}/mqdefault.jpg`,
+      }]);
+      expect(body.new.map((card: { id: string }) => card.id)).toEqual([ID2, ID]);
+      expect(body.cards.map((card: { id: string }) => card.id)).toEqual(PRESET_PLAYLISTS.map((preset) => preset.id));
+    });
+
+  it("still offers starter shows when the feed is unavailable", async () => {
+    const response = await handleLinkRequest(repo(), request("GET"), {
+      now: NOW, discovery: async () => ({ snapshot: null, status: "unavailable" }),
+    });
+    const body = JSON.parse(response.body);
+    expect(body).toMatchObject({ version: null, status: "unavailable", popular: [], new: [] });
+    expect(body.cards.length).toBeGreaterThan(0);
+  });
+
+  it("adds a catalog video once, using the TV's metadata", async () => {
+    const db = cached();
+    const added = vi.fn();
+    const deps = { now: NOW, added };
+    const put = request("PUT", {
+      id: ID, version: snapshot.version, title: "Forged", kind: "Playlist", source: "Catalog", thumbnailUrl: "https://attacker.test/a",
+    });
+    expect((await handleLinkRequest(db, put, deps))).toMatchObject({ status: 201, changed: true });
+    expect((await handleLinkRequest(db, put, deps))).toMatchObject({ status: 200, changed: false });
+    expect(db.list()).toEqual([expect.objectContaining({
+      id: ID, kind: "Video", title: "Approved show", source: "Discovery",
+      thumbnailUrl: `https://i.ytimg.com/vi/${ID}/mqdefault.jpg`,
+    })]);
+    expect(added).toHaveBeenCalledTimes(1);
+    expect(added).toHaveBeenCalledWith("other", "built_in");
+  });
+
+  it("rejects IDs outside the TV's snapshot and asks an outdated page to refresh", async () => {
+    const db = cached();
+    const deps = { now: NOW, catalogOnly: () => true };
+    const forged = await handleLinkRequest(db, request("PUT", { id: "unknown1234", version: snapshot.version }), deps);
+    expect(forged.status).toBe(400);
+    const outdated = await handleLinkRequest(db, request("PUT", { id: "unknown1234", version: "older" }), deps);
+    expect(outdated.status).toBe(409);
+    expect(JSON.parse(outdated.body).refresh).toBe(true);
+    const expired = await handleLinkRequest(db, request("PUT", { id: ID, version: snapshot.version }),
+      { ...deps, now: NOW + 8 * 86_400_000 });
+    expect(expired.status).toBe(409);
+    for (const body of ["null", "[]", "nope", "{}"]) {
+      expect((await handleLinkRequest(db, { ...request("PUT"), body }, deps)).status).toBe(400);
+    }
+    expect(db.list()).toEqual([]);
+  });
+
+  it("keeps a pick listed and removable after it leaves the daily lists", async () => {
+    const db = cached();
+    const deps = { now: NOW, catalogOnly: () => true };
+    await handleLinkRequest(db, request("PUT", { id: ID }), deps);
+    db.setCatalog("discovery", JSON.stringify({ ...snapshot, popular: [], new: [] }), NOW);
+    const list = await handleLinkRequest(db, { ...request("GET"), route: "list" }, deps);
+    expect(JSON.parse(list.body).links.map((link: { id: string }) => link.id)).toEqual([ID]);
+    expect((await handleLinkRequest(db, request("PUT", { id: ID }), deps)).status).toBe(200);
+    const removed = await handleLinkRequest(db, { ...request("DELETE"), route: "remove", entryId: ID }, deps);
+    expect(removed.status).toBe(200);
+    expect(db.list()).toEqual([]);
+  });
+
+  it("lets an enrolled family pick a video that is hidden as a manual link", async () => {
+    const db = cached();
+    seed(db, ID, "Old manual link");
+    expect((await handleLinkRequest(db, request("PUT", { id: ID }), { now: NOW, catalogOnly: () => true })).status).toBe(201);
+    expect(db.list()).toMatchObject([{ id: ID, source: "Discovery" }]);
   });
 });
 

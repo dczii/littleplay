@@ -170,6 +170,7 @@ function AcceptedApp({ session }: { session: SessionApi }) {
     <ChooseContentScreen
       key={parent.catalogOnly ? "enrolled" : "legacy"}
       allowlist={session.allowlistRepo}
+      liveEntries={session.allowlistEntries}
       mode={mustChoose ? "wizard" : "manage"}
       onSaved={session.onPlaylistsUpdated}
       onBack={mustChoose ? undefined : session.closeContent}

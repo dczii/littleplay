@@ -10,6 +10,16 @@ official YouTube app or protect against uninstalling the app, clearing its
 data, or changing the device clock. Standard YouTube controls and links may
 lead to other content or external playback; adult supervision is recommended.
 
+## Unreleased
+
+Parents can choose from two shared video lists, Popular and New, in the app
+and on the phone page they open from the TV's QR code. The lists refresh daily
+from approved channels and need no sign-in. The bundled shows remain as
+starter videos when the lists are unavailable. Testing with a real TV and
+phone is still pending.
+
+- [Popular and New catalog plan and status](docs/POPULAR_NEW_CATALOG_PLAN.md)
+
 ## Version 1.2.26 (Android version code 34, internal testing)
 
 This version adds the Google Play compliance work: parent acceptance,

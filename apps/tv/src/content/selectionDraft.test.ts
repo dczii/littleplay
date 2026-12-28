@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AllowlistEntry } from "@littleplay/core";
 import { discoveryEntry } from "./discoveryCatalog";
-import { hasSelectionChanges, saveSelectionDraft, selectionFrom } from "./selectionDraft";
+import { hasSelectionChanges, rebaseSelection, saveSelectionDraft, selectionFrom } from "./selectionDraft";
 import { filterPresetEntries, presetEntry } from "../subscriptions/catalog";
 import { PRESET_PLAYLISTS } from "./presetPlaylists";
 import { restoreShows } from "../subscriptions/backup";
@@ -46,6 +46,27 @@ describe("parent selection draft", () => {
     db.remove(ID2); // remote deleted an unchanged draft entry
     db.upsert(manual("remote12345"));
     expect(saveSelectionDraft(db, initial, draft, false, NOW)).toMatchObject({entries: [{id: "remote12345"}]});
+  });
+  it("shows phone edits in an open picker and keeps unsaved edits", () => {
+    const db = repo(); db.setCatalog("discovery", JSON.stringify(snapshot), NOW);
+    db.upsert(manual("keep1234567")); db.upsert(manual("drop1234567")); db.upsert(manual("gone1234567"));
+    const initial = selectionFrom(db.list(), false), draft = new Map(initial);
+    draft.delete("drop1234567"); draft.set(ID, verified(ID));
+    db.remove("gone1234567"); db.upsert(manual("remote12345"));
+    const next = rebaseSelection({initial, draft}, db.list(), false);
+    expect([...next.draft.keys()].sort()).toEqual([ID, "keep1234567", "remote12345"].sort());
+    expect(hasSelectionChanges(next.initial, next.draft)).toBe(true);
+    const direct = repo(); direct.setCatalog("discovery", JSON.stringify(snapshot), NOW); direct.replaceAll(db.list());
+    const ids = (result: ReturnType<typeof saveSelectionDraft>) => "entries" in result && result.entries.map(entry => entry.id).sort();
+    expect(ids(saveSelectionDraft(db, next.initial, next.draft, false, NOW)))
+      .toEqual(ids(saveSelectionDraft(direct, initial, draft, false, NOW)));
+  });
+  it("has nothing left to save when the phone already made the same edit", () => {
+    const db = repo();
+    const initial = selectionFrom(db.list(), false), draft = new Map(initial).set(ID, verified(ID));
+    db.upsert(verified(ID));
+    const next = rebaseSelection({initial, draft}, db.list(), false);
+    expect(hasSelectionChanges(next.initial, next.draft)).toBe(false);
   });
   it("retains hidden legacy entries and only trusts known discoveries from backup", () => {
     const unverified = {...verified(ID), id: "unknown1234"};

@@ -273,7 +273,8 @@
         transform: translateX(0);
         transition: transform 180ms var(--ease-out);
       }
-      .tabs[data-tab="minutes"] .tab-pill {
+      .tabs[data-tab="minutes"] .tab-pill,
+      .tabs[data-tab="new"] .tab-pill {
         transform: translateX(100%);
       }
       .tabs button {
@@ -284,8 +285,96 @@
         transition: transform 160ms var(--ease-out), color 180ms ease;
       }
       .tabs[data-tab="channels"] button[data-tab="channels"],
-      .tabs[data-tab="minutes"] button[data-tab="minutes"] {
+      .tabs[data-tab="minutes"] button[data-tab="minutes"],
+      .tabs[data-tab="popular"] button[data-tab="popular"],
+      .tabs[data-tab="new"] button[data-tab="new"] {
         color: #0a101c;
+      }
+      .tabs button:focus-visible,
+      .hit button:focus-visible,
+      .sheet button:focus-visible,
+      #choose-shows:focus-visible {
+        outline: 2px solid #f5f2ea;
+        outline-offset: 2px;
+      }
+      .sheet .tabs {
+        flex: none;
+        margin: 0.75rem 0 0;
+        background: #0a101c;
+      }
+      .sheet .tabs[hidden] {
+        display: none;
+      }
+      .sheet .tabs button {
+        min-height: 44px;
+      }
+      #choose-shows {
+        width: 100%;
+        margin-bottom: 0.75rem;
+      }
+      .hit .title {
+        overflow-wrap: anywhere;
+      }
+      /* Catalog cards: two columns, thumbnail first, like the TV picker. */
+      #search-results[role="tabpanel"] {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr));
+        align-content: start;
+        gap: 0.65rem;
+      }
+      #search-results[role="tabpanel"] .starter-title {
+        grid-column: 1 / -1;
+      }
+      #search-results[role="tabpanel"] .hit {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+        margin: 0;
+        padding: 0.5rem;
+        background: #1a2740;
+        border: 2px solid transparent;
+      }
+      #search-results[role="tabpanel"] .hit.is-added {
+        border-color: #ff7657;
+      }
+      #search-results[role="tabpanel"] .hit img,
+      #search-results[role="tabpanel"] .hit .thumb {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 9;
+      }
+      #search-results[role="tabpanel"] .title {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        min-height: 2.5em;
+        font-size: 0.95rem;
+        line-height: 1.25;
+      }
+      #search-results[role="tabpanel"] .kind {
+        display: none;
+      }
+      #search-results[role="tabpanel"] .hit button {
+        min-height: 44px;
+        padding: 0.5rem;
+      }
+      .hit button[aria-disabled="true"] {
+        opacity: 0.55;
+      }
+      .hit.is-added button {
+        background: #0a101c;
+        color: #ff9a83;
+      }
+      .hit .on-tv {
+        color: #65d6a6;
+        font-size: 0.8rem;
+        font-weight: 700;
+        margin: 0.2rem 0 0;
+      }
+      .starter-title {
+        margin: 0.25rem 0 0;
+        font-size: 1rem;
       }
       .panel {
         opacity: 0;
@@ -627,7 +716,7 @@
             <span class="volume-value" id="volume-value" aria-hidden="true">—</span>
             <span class="volume-status" id="volume-status" role="status"></span>
           </div>
-          <button type="button" id="choose-shows" hidden>Choose built-in shows</button>
+          <button type="button" id="choose-shows" hidden>Browse Popular and New</button>
           <form id="add-form" hidden>
             <div class="search-field">
               <input
@@ -697,9 +786,15 @@
           </div>
           <button type="button" id="search-close" class="ghost">Close</button>
         </div>
+        <div class="tabs" id="catalog-tabs" data-tab="popular" role="tablist" aria-label="Video lists" hidden>
+          <span class="tab-pill" aria-hidden="true"></span>
+          <button type="button" role="tab" id="tab-popular" data-tab="popular" aria-selected="true" aria-controls="search-results">Popular</button>
+          <button type="button" role="tab" id="tab-new" data-tab="new" aria-selected="false" aria-controls="search-results" tabindex="-1">New</button>
+        </div>
         <p class="sheet-status" id="search-status" role="status"></p>
         <div class="sheet-list hits" id="search-results"></div>
         <div class="sheet-foot">
+          <button type="button" id="catalog-retry" hidden>Retry</button>
           <button type="button" id="search-more" hidden>Show 20 more</button>
         </div>
       </div>
@@ -818,6 +913,17 @@
       let searchGen = 0;
       let catalogOnly = null;
       let sheetCloseTimer = null;
+      let sheetOpener = null;
+      let linksGen = 0;
+      const pageEl = document.querySelector("main");
+      const catalogTabs = document.getElementById("catalog-tabs");
+      const catalogRetry = document.getElementById("catalog-retry");
+      const CATALOG_TABS = ["popular", "new"];
+      const NO_TV = "Can't reach the TV. Stay on the same Wi-Fi and keep LittlePlay open.";
+      const catalogPending = new Set();
+      let catalog = null;
+      let catalogOpen = false;
+      let catalogTab = "popular";
 
       function setError(message) {
         errorEl.textContent = message || "";
@@ -920,7 +1026,7 @@
         if (!links.length) {
           const empty = document.createElement("li");
           empty.className = "empty";
-          empty.textContent = catalogOnly ? "Choose a built-in show to get started." : "No links yet.";
+          empty.textContent = "Browse Popular and New to get started.";
           listEl.appendChild(empty);
           return;
         }
@@ -980,7 +1086,7 @@
       function showTab(name) {
         const next = name === "minutes" ? "minutes" : "channels";
         tabsEl.dataset.tab = next;
-        document.querySelectorAll(".tabs button").forEach(function (button) {
+        document.querySelectorAll("#tabs button").forEach(function (button) {
           const on = button.dataset.tab === next;
           button.setAttribute("aria-selected", on ? "true" : "false");
           button.tabIndex = on ? 0 : -1;
@@ -1068,14 +1174,20 @@
       }
 
       async function loadLinks() {
+        const gen = ++linksGen;
         const res = await fetch(api);
         if (!res.ok) throw new Error("load");
         const data = await res.json();
+        // A slower, older read must not undo what a newer one showed.
+        if (gen !== linksGen) return;
         const links = Array.isArray(data.links) ? data.links : [];
+        // Leave the page alone, focus included, when nothing changed.
+        if (JSON.stringify(links) === JSON.stringify(lastLinks)) return;
         if (shownId && !links.some(function (link) { return link.id === shownId; })) {
           shownId = null;
         }
         render(links);
+        paintCatalog();
       }
 
       const tour = document.getElementById("tour");
@@ -1129,10 +1241,9 @@
         tourSteps = [
           {
             title: "Choose shows",
-            copy: catalogOnly
-              ? "Tap Choose built-in shows, then Add beside each show you want on the TV."
-              : "Paste a YouTube link or type a show name. Tap Find, then Add beside a video or playlist.",
-            tab: "channels", target: catalogOnly ? chooseShows : form,
+            copy: "Tap Browse Popular and New, then Add beside each video you want on the TV." +
+              (catalogOnly ? "" : " You can also paste a YouTube link or type a show name, then tap Find."),
+            tab: "channels", target: chooseShows,
           },
           {
             title: "Use your phone as a remote",
@@ -1164,6 +1275,7 @@
       document.getElementById("tour-skip").addEventListener("click", closeTour);
 
       async function loadRemote() {
+        const gen = ++linksGen;
         const res = await fetch(remoteApi);
         if (!res.ok) throw new Error("load");
         const data = await res.json();
@@ -1172,10 +1284,9 @@
         if (catalogOnly !== nextMode) {
           catalogOnly = nextMode;
           form.hidden = catalogOnly;
-          chooseShows.hidden = !catalogOnly;
+          chooseShows.hidden = false;
           document.getElementById("page-title").textContent = catalogOnly ? "Channels" : "YouTube links";
-          document.getElementById("sheet-kind").textContent = catalogOnly ? "Catalog" : "Search";
-          if (!sheetEl.hidden) closeSheet();
+          if (!sheetEl.hidden && !catalogOpen) closeSheet();
           libraryEl.replaceChildren();
           libraryNote.hidden = true;
           if (!catalogOnly) loadLibrary().catch(function () { libraryNote.hidden = true; });
@@ -1184,7 +1295,10 @@
         restMin = Number.isFinite(data.restMin) ? data.restMin : null;
         phaseEl.textContent = phaseLine(data);
         paintMinutes();
-        render(Array.isArray(data.links) ? data.links : []);
+        if (gen === linksGen) {
+          render(Array.isArray(data.links) ? data.links : []);
+          paintCatalog();
+        }
         bannerEl.hidden = true;
         if (!ready) {
           backupEnabled = data.phoneBackupEnabled === true;
@@ -1287,7 +1401,8 @@
         if (sheetEl.classList.contains("is-open")) return;
         sheetEl.hidden = true;
         document.body.classList.remove("sheet-open");
-        (catalogOnly ? chooseShows : input).focus();
+        pageEl.inert = false;
+        (sheetOpener && !sheetOpener.closest("[hidden]") ? sheetOpener : chooseShows).focus();
       }
 
       function onSheetEnd(event) {
@@ -1298,7 +1413,18 @@
         finishClose();
       }
 
-      function openSheet() {
+      function openSheet(showCatalog) {
+        catalogOpen = showCatalog;
+        sheetOpener = showCatalog ? chooseShows : input;
+        catalogTabs.hidden = !showCatalog;
+        if (showCatalog) {
+          sheetList.setAttribute("role", "tabpanel");
+        } else {
+          sheetList.removeAttribute("role");
+          sheetList.removeAttribute("aria-labelledby");
+        }
+        catalogRetry.hidden = true;
+        document.getElementById("sheet-kind").textContent = showCatalog ? "Catalog" : "Search";
         clearTimeout(sheetCloseTimer);
         sheetPanel.removeEventListener("transitionend", onSheetEnd);
         if (!sheetEl.hidden && sheetEl.classList.contains("is-open")) {
@@ -1306,6 +1432,7 @@
           return;
         }
         sheetEl.hidden = false;
+        pageEl.inert = true;
         document.body.classList.add("sheet-open");
         requestAnimationFrame(function () {
           requestAnimationFrame(function () {
@@ -1317,6 +1444,7 @@
 
       function closeSheet() {
         searchGen += 1;
+        catalogOpen = false;
         sheetEl.classList.remove("is-open");
         clearTimeout(sheetCloseTimer);
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1328,15 +1456,21 @@
         sheetCloseTimer = setTimeout(finishClose, 360);
       }
 
-      function renderCards(container, cards, append, fromSearch, builtIn) {
+      function renderCards(container, cards, append, fromSearch, fromCatalog) {
         if (!append) container.replaceChildren();
         for (const card of cards) {
           const item = document.createElement("article");
           item.className = "hit";
           if (card.thumbnailUrl) {
             const img = document.createElement("img");
-            img.src = card.thumbnailUrl;
             img.alt = "";
+            img.loading = "lazy";
+            img.addEventListener("error", function () {
+              const thumb = document.createElement("div");
+              thumb.className = "thumb";
+              img.replaceWith(thumb);
+            });
+            img.src = card.thumbnailUrl;
             item.appendChild(img);
           } else {
             const thumb = document.createElement("div");
@@ -1360,26 +1494,164 @@
           }
           const add = document.createElement("button");
           add.type = "button";
-          add.disabled = !!builtIn && lastLinks.some(function (link) { return link.id === card.id; });
-          add.textContent = add.disabled ? "Added" : "Add";
-          add.addEventListener("click", function () {
-            addChosen(card, add, fromSearch, builtIn);
-          });
+          if (fromCatalog) {
+            const mark = document.createElement("p");
+            mark.className = "on-tv";
+            mark.textContent = "✓ On the TV";
+            copy.appendChild(mark);
+            title.title = title.textContent;
+            item.dataset.id = card.id;
+            item.dataset.title = card.title || card.id;
+            add.addEventListener("click", function () {
+              toggleCatalog(card.id);
+            });
+          } else {
+            add.textContent = "Add";
+            add.addEventListener("click", function () {
+              addChosen(card, add, fromSearch);
+            });
+          }
           item.append(copy, add);
           container.appendChild(item);
         }
       }
 
-      async function addChosen(card, button, fromSearch, builtIn) {
+      function isOnTv(id) {
+        return lastLinks.some(function (link) { return link.id === id; });
+      }
+
+      /** Update the open cards in place so focus and scroll stay put. */
+      function paintCatalog() {
+        if (!catalogOpen) return;
+        sheetList.querySelectorAll(".hit").forEach(function (item) {
+          const id = item.dataset.id;
+          const added = isOnTv(id);
+          const button = item.querySelector("button");
+          item.classList.toggle("is-added", added);
+          item.querySelector(".on-tv").hidden = !added;
+          button.textContent = added ? "Remove" : "Add";
+          button.setAttribute("aria-label", (added ? "Remove " : "Add ") + item.dataset.title);
+          button.setAttribute("aria-disabled", catalogPending.has(id) ? "true" : "false");
+        });
+      }
+
+      function catalogNote(shown) {
+        if (catalog.status === "stale") return "Showing the last saved catalog.";
+        if (shown) {
+          return catalogTab === "popular"
+            ? "Most viewed from approved channels"
+            : "Latest uploads from approved channels";
+        }
+        const reason = catalog.status === "unavailable"
+          ? "Catalog temporarily unavailable. "
+          : "No verified videos yet. ";
+        return reason + (catalogTab === "popular"
+          ? "Try again or choose a starter video below. These aren't live rankings."
+          : "Try again or browse Popular for available videos.");
+      }
+
+      function renderCatalog(message) {
+        const videos = catalog[catalogTab];
+        renderCards(sheetList, videos, false, true, true);
+        if (!videos.length && catalogTab === "popular") {
+          const heading = document.createElement("h3");
+          heading.className = "starter-title";
+          heading.textContent = "Starter videos";
+          sheetList.appendChild(heading);
+          renderCards(sheetList, catalog.starter, true, true, true);
+        }
+        sheetList.scrollTop = 0;
+        catalogRetry.hidden = videos.length > 0 && catalog.status !== "stale";
+        setSheetStatus(message || catalogNote(videos.length > 0));
+        paintCatalog();
+      }
+
+      function showCatalogTab(name) {
+        catalogTab = name;
+        catalogTabs.dataset.tab = name;
+        catalogTabs.querySelectorAll("button").forEach(function (button) {
+          const on = button.dataset.tab === name;
+          button.setAttribute("aria-selected", on ? "true" : "false");
+          button.tabIndex = on ? 0 : -1;
+        });
+        sheetList.setAttribute("aria-labelledby", "tab-" + name);
+        if (catalog) renderCatalog();
+      }
+
+      async function loadCatalog(message) {
+        const gen = ++searchGen;
+        catalogRetry.disabled = true;
+        if (!catalog) setSheetStatus("Loading videos…");
+        try {
+          const res = await fetch(presetsApi);
+          if (!res.ok) throw new Error("load");
+          const data = await res.json();
+          if (gen !== searchGen) return;
+          const cards = function (value) { return Array.isArray(value) ? value : []; };
+          catalog = {
+            version: typeof data.version === "string" ? data.version : null,
+            status: data.status,
+            popular: cards(data.popular),
+            new: cards(data.new),
+            starter: cards(data.cards),
+          };
+          renderCatalog(message);
+        } catch (_err) {
+          if (gen !== searchGen) return;
+          setSheetStatus(NO_TV);
+          catalogRetry.hidden = false;
+        } finally {
+          if (gen === searchGen) catalogRetry.disabled = false;
+        }
+      }
+
+      async function toggleCatalog(id) {
+        if (catalogPending.has(id)) return;
+        const adding = !isOnTv(id);
+        const report = function (message) {
+          if (catalogOpen) setSheetStatus(message);
+          else setError(message);
+        };
+        catalogPending.add(id);
+        paintCatalog();
+        try {
+          const res = adding
+            ? await fetch(presetsApi, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id: id, version: catalog.version }),
+              })
+            : await fetch(api + "/" + encodeURIComponent(id), { method: "DELETE" });
+          const data = await res.json().catch(function () {
+            return {};
+          });
+          // Another phone may have removed it first. The list below shows that.
+          if (!res.ok && (adding || res.status !== 404)) {
+            const message = data.error || "Could not update the list.";
+            if (data.refresh && catalogOpen) await loadCatalog(message);
+            else report(message);
+            return;
+          }
+          await loadLinks();
+          if (catalogOpen && catalog) setSheetStatus(catalogNote(catalog[catalogTab].length > 0));
+        } catch (_err) {
+          report(NO_TV);
+        } finally {
+          catalogPending.delete(id);
+          paintCatalog();
+        }
+      }
+
+      async function addChosen(card, button, fromSearch) {
         const report = fromSearch ? setSheetStatus : setError;
         report("");
         button.disabled = true;
         let added = false;
         try {
-          const res = await fetch(builtIn ? presetsApi : api, {
-            method: builtIn ? "PUT" : "POST",
+          const res = await fetch(api, {
+            method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(builtIn ? { id: card.id } : { url: card.url }),
+            body: JSON.stringify({ url: card.url }),
           });
           const data = await res.json().catch(function () {
             return {};
@@ -1470,23 +1742,14 @@
         }
       }
 
-      chooseShows.addEventListener("click", async function () {
-        const gen = ++searchGen;
-        sheetTitle.textContent = "Choose shows";
+      chooseShows.addEventListener("click", function () {
+        sheetTitle.textContent = "Choose videos";
         sheetList.replaceChildren();
         sheetMore.hidden = true;
-        setSheetStatus("Loading…");
-        openSheet();
-        try {
-          const res = await fetch(presetsApi);
-          if (!res.ok) throw new Error("load");
-          const data = await res.json();
-          if (gen !== searchGen || !catalogOnly) return;
-          renderCards(sheetList, data.cards, false, true, true);
-          setSheetStatus("");
-        } catch (_err) {
-          if (gen === searchGen) setSheetStatus("Could not load shows. Close and try again.");
-        }
+        catalog = null;
+        openSheet(true);
+        showCatalogTab(catalogTab);
+        loadCatalog();
       });
 
       form.addEventListener("submit", async function (event) {
@@ -1502,7 +1765,7 @@
         searchQuery = text;
         searchToken = null;
         sheetTitle.textContent = text;
-        openSheet();
+        openSheet(false);
         try {
           await runSearch(false);
         } finally {
@@ -1531,7 +1794,7 @@
         }
       });
 
-      document.querySelectorAll(".tabs button").forEach(function (button) {
+      document.querySelectorAll("#tabs button").forEach(function (button) {
         button.addEventListener("click", function () {
           if (!tour.hidden) {
             closeTour();
@@ -1566,6 +1829,25 @@
       document.addEventListener("keydown", function (event) {
         if (event.key === "Escape" && !sheetEl.hidden) closeSheet();
       });
+      catalogTabs.querySelectorAll("button").forEach(function (button) {
+        button.addEventListener("click", function () {
+          showCatalogTab(button.dataset.tab);
+        });
+      });
+      catalogTabs.addEventListener("keydown", function (event) {
+        const keys = { ArrowLeft: "other", ArrowRight: "other", Home: "popular", End: "new" };
+        const key = keys[event.key];
+        if (!key) return;
+        event.preventDefault();
+        const name = key === "other"
+          ? CATALOG_TABS[1 - CATALOG_TABS.indexOf(catalogTab)]
+          : key;
+        showCatalogTab(name);
+        document.getElementById("tab-" + name).focus();
+      });
+      catalogRetry.addEventListener("click", function () {
+        loadCatalog();
+      });
 
       prevButton.addEventListener("click", function () {
         stepChannel(-1);
@@ -1585,6 +1867,8 @@
       });
       setInterval(function () {
         checkNow();
+        // Pick up shows added or removed on the TV or from another phone.
+        if (ready && !document.hidden) loadLinks().catch(function () {});
         if (backupEnabled && !document.hidden) checkAccount();
         if (!document.hidden && tabsEl.dataset.tab === "channels") syncVolume();
       }, 4000);

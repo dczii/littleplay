@@ -22,8 +22,9 @@ import { addActivityResumeListener, deviceTime } from "../time/deviceTime";
 import { handlePhoneRequest, phoneChannelId, type PhoneSignIn } from "../phone/linkHandler";
 import { lookupOEmbed } from "../phone/oEmbed";
 import { createPhoneCatalog } from "../phone/youtubeCatalog";
+import { loadPhoneDiscovery } from "../phone/phoneDiscovery";
 import { startPhoneLink } from "../phone/phoneLink";
-import { phoneBackupEnabled, subscriptionsEnabled } from "../subscriptions/config";
+import { discoveryConfig, phoneBackupEnabled, subscriptionsEnabled } from "../subscriptions/config";
 import { filterPresetEntries } from "../subscriptions/catalog";
 import { restoreShows, toBackupShows } from "../subscriptions/backup";
 import { readCachedDiscovery } from "../content/discoveryCatalog";
@@ -218,8 +219,8 @@ export function useAppSession(): SessionApi {
               entryId: event.entryId,
             },
             {
-              added: collection => analytics.record({ kind: "content_added", collection,
-                source: collection === "other" ? "manual" : "built_in" }),
+              added: (collection, source) => analytics.record({ kind: "content_added", collection, source }),
+              discovery: () => loadPhoneDiscovery(session.allowlist, discoveryConfig),
               signIn: phoneSignIn.current,
               phoneBackupEnabled,
               now: Date.now(), lookup: lookupOEmbed, catalog: createPhoneCatalog(),

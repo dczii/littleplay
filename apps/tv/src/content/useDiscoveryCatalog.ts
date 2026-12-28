@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import type { AllowlistRepository } from "../data/allowlistRepo";
-import { subscriptionConfig } from "../subscriptions/config";
+import { discoveryConfig } from "../subscriptions/config";
 import { DISCOVERY_FRESH_MS, loadDiscoveryCatalog, readCachedDiscovery, type DiscoveryResult } from "./discoveryCatalog";
 
 export function useDiscoveryCatalog(repo: AllowlistRepository) {
@@ -18,7 +18,7 @@ export function useDiscoveryCatalog(repo: AllowlistRepository) {
     pending.current = true;
     setLoading(true);
     try {
-      const next = await loadDiscoveryCatalog(repo, subscriptionConfig, {force});
+      const next = await loadDiscoveryCatalog(repo, discoveryConfig, {force});
       if (active.current) setView(next);
     } finally {
       pending.current = false;

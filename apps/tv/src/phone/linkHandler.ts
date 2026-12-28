@@ -6,6 +6,12 @@ import {
   type TimerPhase,
 } from "@littleplay/core";
 import type { AllowlistRepository } from "../data/allowlistRepo";
+import {
+  discoveryEntry,
+  readCachedDiscovery,
+  type DiscoveryResult,
+  type DiscoveryVideo,
+} from "../content/discoveryCatalog";
 import { PRESET_PLAYLISTS } from "../content/presetPlaylists";
 import { filterPresetEntries, presetEntry } from "../subscriptions/catalog";
 
@@ -61,7 +67,12 @@ export type PhoneSignIn = {
 };
 
 export type LinkHandlerDeps = {
-  added?: (collection: "stories" | "field_trips" | "other") => void;
+  added?: (
+    collection: "stories" | "field_trips" | "other",
+    source: "built_in" | "manual",
+  ) => void;
+  /** Shared Popular and New catalog, the same snapshot the TV picker uses. */
+  discovery?: () => Promise<DiscoveryResult>;
   signIn?: PhoneSignIn | null;
   phoneBackupEnabled?: boolean;
   now: number;
@@ -109,7 +120,7 @@ const BAD_URL = "That doesn't look like a YouTube link.";
 const UNSUPPORTED = "Only YouTube video and playlist links can be added.";
 const DUPLICATE = "That link is already in the list.";
 const MISSING = "That link is not in the list.";
-const restricted = () => json(403, { error: "Choose a show from the built-in catalog." });
+const restricted = () => json(403, { error: "Choose a video from the shared catalog." });
 
 function visibleEntries(repo: AllowlistRepository, deps: LinkHandlerDeps) {
   const entries = repo.list();
@@ -146,25 +157,8 @@ export async function handleLinkRequest(
   }
 
   if (request.route === "presets") {
-    if (!deps.catalogOnly?.()) {
-      return json(404, { error: "Not found" });
-    }
-    if (request.method === "GET") {
-      const cards = PRESET_PLAYLISTS.map(({ id, kind, title, thumbnailUrl, description }) =>
-        ({ id, kind, title, thumbnailUrl, detail: description }));
-      return json(200, { cards });
-    }
-    if (request.method === "PUT") {
-      const id = readId(request.body);
-      const preset = PRESET_PLAYLISTS.find((item) => item.id === id);
-      if (!preset) return json(400, { error: "Choose a built-in show." });
-      const existing = visibleEntries(repo, deps).find((entry) => entry.id === id);
-      if (existing) return json(200, { link: toView(existing) });
-      const entry = presetEntry(preset, deps.now);
-      repo.upsert(entry);
-      deps.added?.(preset.collection);
-      return json(201, { link: toView(entry) }, true);
-    }
+    if (request.method === "GET") return sharedCatalog(deps);
+    if (request.method === "PUT") return addFromCatalog(repo, request.body, deps);
     return json(405, { error: "Method not allowed" });
   }
 
@@ -195,6 +189,74 @@ export async function handleLinkRequest(
   }
 
   return json(404, { error: "Not found" });
+}
+
+function discoveryCard(video: DiscoveryVideo): Omit<ShowCard, "url"> {
+  return {
+    id: video.id,
+    kind: "Video",
+    title: video.title,
+    thumbnailUrl: video.thumbnailUrl,
+    detail: video.channelTitle,
+  };
+}
+
+/** `cards` holds the bundled starter shows and keeps its original shape. */
+async function sharedCatalog(deps: LinkHandlerDeps): Promise<LinkHandlerResult> {
+  const { snapshot, status } = deps.discovery
+    ? await deps.discovery()
+    : { snapshot: null, status: "unavailable" };
+  return json(200, {
+    version: snapshot?.version ?? null,
+    fetchedAt: snapshot?.fetched_at ?? null,
+    status,
+    popular: (snapshot?.popular ?? []).map(discoveryCard),
+    new: (snapshot?.new ?? []).map(discoveryCard),
+    cards: PRESET_PLAYLISTS.map(({ id, kind, title, thumbnailUrl, description }) =>
+      ({ id, kind, title, thumbnailUrl, detail: description })),
+  });
+}
+
+/** Only the ID comes from the phone. Title, thumbnail and provenance come from
+ * the bundled shows or the TV's own copy of the shared catalog. */
+function addFromCatalog(
+  repo: AllowlistRepository,
+  rawBody: string,
+  deps: LinkHandlerDeps,
+): LinkHandlerResult {
+  const { id, version } = readCatalogPick(rawBody);
+  if (!id) return json(400, { error: "Choose a video from the catalog." });
+  const existing = visibleEntries(repo, deps).find((entry) => entry.id === id);
+  if (existing) return json(200, { link: toView(existing) });
+  const preset = PRESET_PLAYLISTS.find((item) => item.id === id);
+  const snapshot = preset ? null : readCachedDiscovery(repo, deps.now);
+  const entry = preset
+    ? presetEntry(preset, deps.now)
+    : discoveryEntry(snapshot, id, deps.now);
+  if (!entry) {
+    if (version && version !== snapshot?.version) {
+      return json(409, {
+        error: "The catalog was updated. Choose from the new list.",
+        refresh: true,
+      });
+    }
+    return json(400, { error: "That video is not in the catalog." });
+  }
+  repo.upsert(entry);
+  deps.added?.(preset?.collection ?? "other", "built_in");
+  return json(201, { link: toView(entry) }, true);
+}
+
+function readCatalogPick(rawBody: string): { id: string; version: string } {
+  try {
+    const parsed = JSON.parse(rawBody) as { version?: unknown } | null;
+    return {
+      id: readId(rawBody),
+      version: typeof parsed?.version === "string" ? parsed.version : "",
+    };
+  } catch {
+    return { id: "", version: "" };
+  }
 }
 
 export async function handlePhoneRequest(
@@ -293,8 +355,8 @@ function setTimer(rawBody: string, actions: PhoneActions): LinkHandlerResult {
 
 function readId(rawBody: string): string {
   try {
-    const parsed = JSON.parse(rawBody) as { id?: unknown };
-    return typeof parsed.id === "string" ? parsed.id.trim() : "";
+    const parsed = JSON.parse(rawBody) as { id?: unknown } | null;
+    return typeof parsed?.id === "string" ? parsed.id.trim() : "";
   } catch {
     return "";
   }
@@ -382,7 +444,7 @@ export async function findShowCards(
     const cards: ShowCard[] = [];
     for (const choice of classified.choices) {
       if (deps.catalogOnly?.()) {
-        return result(403, { error: "Choose a show from the built-in catalog." });
+        return result(403, { error: "Choose a video from the shared catalog." });
       }
       const meta =
         choice.kind === "Video"
@@ -476,6 +538,6 @@ async function addLink(
     lastProbedWallMs: null,
   };
   repo.upsert(entry);
-  deps.added?.("other");
+  deps.added?.("other", "manual");
   return json(201, { link: toView(entry) }, true);
 }
