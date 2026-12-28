@@ -96,6 +96,44 @@ no release is complete yet, and then leaves the row unchanged. Past runs are in
 `cron.job_run_details`, and their responses are in `net._http_response`.
 A manual `update public.app_release` is overwritten by the next run.
 
+## Popular and New YouTube catalog (Phase 1)
+
+See [the three-phase plan](../docs/POPULAR_NEW_CATALOG_PLAN.md). The shared catalog is independent of subscription/account state. This backend is not wired into native or HTML pickers until Phases 2 and 3.
+
+### Configuration (test project first)
+
+1. Review official kids' channel IDs with the project owner. Set `LITTLEPLAY_CATALOG_CHANNEL_IDS` to a comma-separated list of 1–8 approved `UC…` IDs. No channels are implicitly trusted; an empty or invalid list stops refresh. Check that each approved channel has a public uploads playlist and enough eligible content.
+2. In Google Cloud enable YouTube Data API v3 for a dedicated server credential, restricted to that API. Set `LITTLEPLAY_CATALOG_YOUTUBE_API_KEY` as a Supabase Edge secret; do not reuse the Android-restricted key. Check the project's actual search and overall quota allocations. The daily job uses at most eight `search.list` calls, eight `playlistItems.list` calls, one `channels.list` call and 16 `videos.list` calls per attempt. No per-user YouTube discovery calls occur.
+3. Generate a random scheduler secret and set `LITTLEPLAY_CATALOG_REFRESH_SECRET` in Edge secrets. In Vault, reuse the existing `littleplay_project_url` (create it only if absent), and create `littleplay_catalog_refresh_secret` with the same scheduler secret. Never commit values or expose them to clients.
+4. Deploy only to the intended project after reviewing pending migrations (including unrelated changes):
+
+   ```sh
+   supabase functions deploy youtube-catalog-refresh
+   supabase db push
+   ```
+
+   The checked-in config disables gateway JWT verification for this function because it authenticates the dedicated scheduler bearer secret in its handler. An anonymous or signed-in user cannot invoke a refresh or execute the service-only database RPCs.
+5. Trigger a first refresh using the dedicated secret from a secure environment:
+
+   ```sh
+   curl -X POST https://<project-ref>.supabase.co/functions/v1/youtube-catalog-refresh \
+     -H "Authorization: Bearer $LITTLEPLAY_CATALOG_REFRESH_SECRET"
+   ```
+
+   Expect `{status: "refreshed", popular: 10, new: 10, requests: ...}` when sufficient eligible candidates exist. Fewer (even zero) is valid after a complete successful upstream lookup. `not_due` means the quota lease is still active. Check the actual channel list and quality of the returned videos before enabling a client. Do not widen the allowlist or bypass filters to fill slots.
+
+### Public snapshot contract
+
+`GET /rest/v1/youtube_catalog?select=version,fetched_at,popular,new&only_row=eq.true` using the project's **publishable** API key (and optional authenticated user token). The anon and authenticated roles can read the same snapshot. PostgREST returns an array with zero or one row; if your project's Data API exposure settings are restricted, explicitly expose `youtube_catalog` without granting writes. Each list contains at most ten entries `{id,title,channelId,channelTitle,thumbnailUrl,publishedAt,madeForKids:true,embeddable:true}`. The version is an opaque UUID that changes atomically with both lists. Treat `fetched_at` older than 24 hours as stale; after seven days RLS returns no row. Render bundled fallback in future clients; don't label fallback videos as popular/new. A selected video's current playback eligibility must still be checked in the app.
+
+The scheduled job ticks hourly at minute 17 UTC. It only calls the function when due; the service-only lease makes refreshes no more frequent than every 24 hours after success, with a four-hour backoff after failure, and prevents overlapping quota use. A full successful refresh atomically replaces both lists. Failed/malformed upstream responses leave the previous snapshot unchanged. The separate cleanup job deletes expired snapshots daily at 03:25 UTC. The server never stores viewer or account data, raw YouTube error bodies, or credentials in the catalog or refresh logs. Inspect `cron.job_run_details`, `net._http_response` (avoid displaying queued auth headers), and Edge Function logs for sanitized failure codes and successful request counts.
+
+For approval changes needing immediate replacement, an authorized database administrator can delete the current snapshot and reset `next_attempt_at` **only after** updating the allowlist and ensuring no active refresh lease; then trigger the first refresh again. This avoids continuing to offer removed channels during stale fallback. Normal refreshes cannot bypass backoff.
+
+### Verification
+
+Run `deno test --no-config supabase/tests/youtube_catalog_test.ts` and `supabase test db` against a local or isolated test environment. Tests cover filters, ranking, batching, auth, snapshots, time bounds and write restrictions. Live quota, scheduler and actual anonymous REST reads require configured test-project credentials. Do not deploy to production solely to run these checks.
+
 ## Optional settings backup in basic builds
 
 Keep SUBSCRIPTIONS_ENABLED=false. Configure Google Auth as above. Deploy tv-auth

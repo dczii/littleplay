@@ -24,3 +24,7 @@ verify_jwt = false
 
 [functions.play-release-sync]
 verify_jwt = false
+
+# Private scheduler secret is verified inside the handler, independent of user JWTs.
+[functions.youtube-catalog-refresh]
+verify_jwt = false
