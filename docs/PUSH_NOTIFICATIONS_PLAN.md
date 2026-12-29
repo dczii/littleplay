@@ -1,6 +1,8 @@
 # LittlePlay notifications plan
 
-**Status:** Phase 1 implemented locally December 29, 2026; native store build and physical-device checks pending. Phase 2 remains proposed.
+**Status:** Phase 1 implemented and published December 29, 2026 on [`feature/inactivity-reminders-phase-1`](https://github.com/dczii/littleplay/tree/feature/inactivity-reminders-phase-1). Native store build and physical-device checks pending. Phase 2 remains proposed.
+
+**Implementation commit:** [`620ca91`](https://github.com/dczii/littleplay/commit/620ca915006b3cc998b9de4212129aa42f936ef1). The branch is based on `main` at `2c3849f`; the reminder-specific changes were published without the unrelated local documentation and design cleanup. No merge, version bump, store release or Supabase deployment has been performed.
 
 **Goal:** Remind parents about LittlePlay when the app has not been opened for a few days.
 
