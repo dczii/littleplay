@@ -6,6 +6,7 @@ import { BackHandler, StyleSheet, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { moveTaskToBack } from "youtube-player";
 import { useAppSession, type SessionApi } from "./app/session";
+import { useBreakMusic } from "./music/useBreakMusic";
 import { usePlayerSession } from "./player/PlayerSession";
 import { usePlaybackController } from "./player/usePlaybackController";
 import { TourScreen } from "./ui/screens/TourScreen";
@@ -63,6 +64,7 @@ function AcceptedApp({ session }: { session: SessionApi }) {
   const { currentChannelId, tuneChannel } = playback;
   const { back, canBack } = parent;
   const phase = session.snapshot?.phase;
+  const music = useBreakMusic(session.kv, phase);
   // Only between shows and outside settings, so it never interrupts a child or a parent.
   const { dismiss: dismissUpdate, ...update } = useAppUpdate();
   const showingTour = session.wizardStep === "tour" && !parent.panel;
@@ -150,6 +152,7 @@ function AcceptedApp({ session }: { session: SessionApi }) {
   const settings = (
     <ParentSettingsScreen
       sharing={sharing}
+      music={music}
       snapshot={parent.catalogOnly && session.basicPolicy
         ? { ...session.snapshot, policy: session.basicPolicy }
         : session.snapshot}
@@ -209,6 +212,7 @@ function AcceptedApp({ session }: { session: SessionApi }) {
     screen = (
       <TimerSetupScreen
         sharing={sharing}
+        music={music}
         onSave={(watchMin, restMin) => {
           const error = session.completeSetup(watchMin, restMin);
           if (!error) {
@@ -252,6 +256,7 @@ function AcceptedApp({ session }: { session: SessionApi }) {
     screen = (
       <RestScreen
         snapshot={session.snapshot}
+        music={music}
         onOpenSettings={parent.openSettings}
       />
     );

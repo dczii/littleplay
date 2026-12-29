@@ -1,6 +1,6 @@
 {
   "name": "tv",
-  "version": "1.2.26",
+  "version": "1.2.27",
   "private": true,
   "main": "expo/AppEntry.js",
   "scripts": {
@@ -33,6 +33,7 @@
     "buffer": "^6.0.3",
     "device-time": "file:./modules/device-time",
     "expo": "~57.0.13",
+    "expo-audio": "~57.0.5",
     "expo-build-properties": "~1.0.10",
     "expo-constants": "~57.0.18",
     "expo-crypto": "~57.0.3",

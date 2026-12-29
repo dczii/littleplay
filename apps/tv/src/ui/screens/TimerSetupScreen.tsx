@@ -4,13 +4,15 @@ import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { DurationStepper } from "../components/DurationStepper";
-import { TvButton } from "../components/TvButton";
+import { QuietLink, TvButton } from "../components/TvButton";
 import { ScreenHeader, ScreenShell } from "../components/ScreenChrome";
 import { colors, useLayout } from "../../theme/tokens";
+import type { BreakMusic } from "../../music/useBreakMusic";
 import { SetupSpotlight } from "../tour/SetupSpotlight";
 
 type Props = {
   sharing?: React.ReactNode;
+  music: BreakMusic;
   onSave: (watchMin: number, restMin: number) => string | null;
   phoneUrl: string | null;
   phoneLinkOffline: boolean;
@@ -20,6 +22,7 @@ type Props = {
 
 export function TimerSetupScreen({
   sharing,
+  music,
   onSave,
   phoneUrl,
   phoneLinkOffline,
@@ -166,7 +169,13 @@ export function TimerSetupScreen({
         </View>
       )}
       <View style={[styles.footer, { paddingTop: s(16) }]}>
-        {sharing}
+        <View style={styles.options}>
+          <QuietLink
+            label={music.on ? "Break music on" : "Break music off"}
+            onPress={music.toggle}
+          />
+          {sharing}
+        </View>
         {error ? (
           <Text style={[styles.error, { fontSize: s(18) }]}>{error}</Text>
         ) : (
@@ -224,5 +233,6 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     marginTop: "auto",
   },
+  options: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
   error: { color: colors.amber },
 });

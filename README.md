@@ -10,7 +10,7 @@ official YouTube app or protect against uninstalling the app, clearing its
 data, or changing the device clock. Standard YouTube controls and links may
 lead to other content or external playback; adult supervision is recommended.
 
-## Unreleased
+## Version 1.2.29 (Android version code 37, internal testing)
 
 Parents can choose from two shared video lists, Popular and New, in the app
 and on the phone page they open from the TV's QR code. The lists refresh daily
@@ -19,6 +19,25 @@ starter videos when the lists are unavailable. Testing with a real TV and
 phone is still pending.
 
 - [Popular and New catalog plan and status](docs/POPULAR_NEW_CATALOG_PLAN.md)
+
+## Version 1.2.28 (Android version code 36, internal testing)
+
+This version brings back the retro TV set around the video. Phones and tablets
+keep the Next video button and channel list inside the set. On TV the remote
+changes channels instead: the channel keys always work, and left and right work
+while Parent settings has focus. When a video ends on TV, the next one is cued
+and waits for play.
+
+Known issue: on a Xiaomi TV (Android 14) the remote could not reach YouTube's
+play button, so a video could not be started with the remote.
+
+## Version 1.2.27 (Android version code 35)
+
+This version adds optional calm music during breaks. It is off by default. A
+parent can turn it on in timer setup, Parent settings or on the break screen,
+and it stops when the break ends or the app leaves the foreground. Like
+1.2.26, it is built with the `touch-tour-store` profile and submitted with the
+`play-internal` profile.
 
 ## Version 1.2.26 (Android version code 34, internal testing)
 

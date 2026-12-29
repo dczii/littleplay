@@ -32,6 +32,7 @@ import { colors, useLayout } from "../../theme/tokens";
 import {
   EASE_LINEAR,
 } from "../../theme/motion";
+import type { BreakMusic } from "../../music/useBreakMusic";
 import type { PlayerSessionApi } from "../../player/PlayerSession";
 import {
   channelDeltaForTvEvent,
@@ -268,9 +269,11 @@ function RestProgressRing({
 
 export function RestScreen({
   snapshot,
+  music,
   onOpenSettings,
 }: {
   snapshot: TimerSnapshot;
+  music: BreakMusic;
   onOpenSettings: () => void;
 }) {
   const { s } = useLayout();
@@ -299,13 +302,17 @@ export function RestScreen({
           </Text>
         </View>
         <Text style={[styles.restNote, { fontSize: s(22) }]}>
-          Nothing will play until the break ends.
+          No shows will play until the break ends.
         </Text>
         <Text style={[styles.restNoteMuted, { fontSize: s(18) }]}>
           When it reaches zero, you’ll still choose when to continue.
         </Text>
       </View>
       <View style={styles.restFooter}>
+        <QuietLink
+          label={music.on ? "Turn music off" : "Turn music on"}
+          onPress={music.toggle}
+        />
         <QuietLink
           label="Parent settings"
           onPress={onOpenSettings}
@@ -746,7 +753,7 @@ const styles = StyleSheet.create({
     maxWidth: "75%",
     opacity: 0.85,
   },
-  restFooter: { flexShrink: 0 },
+  restFooter: { flexShrink: 0, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   playingRoot: { flex: 1, backgroundColor: "#000" },
   playingContent: {
     flexGrow: 1,

@@ -25,6 +25,7 @@ export const KV_KEYS = {
   allowlistCursorIndex: "allowlist_cursor_index",
   channelSpots: "channel_spots",
   phoneLinkToken: "phone_link_token",
+  breakMusic: "break_music",
 } as const;
 
 export type KvKey = (typeof KV_KEYS)[keyof typeof KV_KEYS];
