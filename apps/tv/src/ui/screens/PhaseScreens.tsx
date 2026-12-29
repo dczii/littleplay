@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppState,
   Platform,
@@ -6,8 +6,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useTVEventHandler,
   View,
   type AppStateStatus,
+  type HWEvent,
+  type LayoutChangeEvent,
 } from "react-native";
 import Animated, {
   useAnimatedProps,
@@ -31,7 +34,9 @@ import {
 } from "../../theme/motion";
 import type { PlayerSessionApi } from "../../player/PlayerSession";
 import {
+  channelDeltaForTvEvent,
   formatChannelNumber,
+  stepChannel,
   type PlaybackChannel,
 } from "../../player/channels";
 import { TouchReadyScreen } from "./TouchReadyScreen";
@@ -426,6 +431,11 @@ function ChannelChip({
   );
 }
 
+function requestTvFocus(node: unknown) {
+  const target = node as { requestTVFocus?: () => void } | null;
+  target?.requestTVFocus?.();
+}
+
 export function PlayingShell({
   snapshot, player, videoId, videoTitle, noPlayableSlate, channels,
   channelEntryId, resumeSeconds, onTuneChannel, onOpenSettings, onNextVideo,
@@ -454,53 +464,195 @@ export function PlayingShell({
 
   const activeChannel = channels.find((channel) => channel.entryId === channelEntryId);
   const channelLabel = activeChannel ? formatChannelNumber(activeChannel.number) : null;
-  // Keep the timer and channel controls outside the YouTube viewport.
-  // Scroll on small screens rather than reducing the player below 200x200.
-  const glassWidth = Math.max(200, Math.min(width - 2 * s(24) - insets.left - insets.right, (height - 2 * safeY - s(160)) * 16 / 9));
-  const glassHeight = Math.max(200, glassWidth * 9 / 16);
   const endCount = endingCountdown(snapshot.remainingMs);
 
+  // Channel keys always tune. Left and right tune only while Parent settings
+  // has focus; with the video focused they belong to YouTube's own controls.
+  const settingsFocused = useRef(false);
+  const settingsLinkRef = useRef<View>(null);
+  const lastStepAt = useRef(0);
+  const dialRef = useRef(channelEntryId);
+  useEffect(() => {
+    dialRef.current = channelEntryId;
+  }, [channelEntryId]);
+  const onTvEvent = useCallback((event: HWEvent) => {
+    if (event.eventKeyAction != null && event.eventKeyAction !== 1) return;
+    if (event.eventType === "menu") {
+      onOpenSettings();
+      return;
+    }
+    // The embedded player never gives focus back by itself, so down leaves it.
+    if (event.eventType === "down" && !settingsFocused.current) {
+      requestTvFocus(settingsLinkRef.current);
+      return;
+    }
+    const delta = channelDeltaForTvEvent(event);
+    if (delta === 0) return;
+    const arrow = event.eventType === "left" || event.eventType === "right";
+    if (arrow && !settingsFocused.current) return;
+    const now = Date.now();
+    if (now - lastStepAt.current < 350) return;
+    lastStepAt.current = now;
+    const next = stepChannel(channels, dialRef.current, delta);
+    if (!next || next.entryId === dialRef.current) return;
+    // Move the dial now so a quick second press steps from the new channel.
+    dialRef.current = next.entryId;
+    onTuneChannel(next.entryId, delta);
+  }, [channels, onOpenSettings, onTuneChannel]);
+  useTVEventHandler(onTvEvent);
+
+  // Buttons have touch-size minimums, so measure the rows instead of guessing.
+  const [rowsH, setRowsH] = useState(s(120));
+  const onRowsLayout = useCallback((event: LayoutChangeEvent) => {
+    setRowsH(Math.ceil(event.nativeEvent.layout.height));
+  }, []);
+
+  const padX = s(18);
+  const padTop = s(18);
+  const padBottom = s(12);
+  const gap = s(12);
+  const lipPad = s(6);
+  const borders = 2 * (styles.bezel.borderWidth + styles.lip.borderWidth);
+  const chromeX = borders + 2 * (padX + lipPad);
+  const chromeY = borders + padTop + 2 * lipPad + gap + rowsH + padBottom;
+  const marginTop = Math.max(safeY, insets.top);
+  const marginBottom = Math.max(safeY, insets.bottom);
+  const roomX = width - insets.left - insets.right;
+  // The widest 16:9 glass that fits. YouTube needs at least 200x200, so small
+  // screens scroll the set rather than shrink the player further.
+  const glassWidth = Math.min(
+    Math.min(width * 0.86, roomX) - chromeX,
+    Math.max(
+      (MIN_PLAYER * 16) / 9,
+      ((height - marginTop - marginBottom - chromeY) * 16) / 9,
+    ),
+  );
+  const glassHeight = Math.max(MIN_PLAYER, (glassWidth * 9) / 16);
+
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.navy }}
-      contentContainerStyle={{ flexGrow: 1, alignItems: "center", justifyContent: "center", gap: s(12),
-        paddingHorizontal: Math.max(s(12), insets.left, insets.right), paddingVertical: Math.max(s(12), insets.top, insets.bottom) }}
-      accessibilityLabel="Playing YouTube">
-      <View style={{ width: glassWidth, height: glassHeight, backgroundColor: "#000" }}>
-        {player.attached && !noPlayableSlate && videoId ? (
-          <YoutubePlayerView ref={player.nativeRef} style={styles.player} onPlayerEvent={player.onNativeEvent} />
-        ) : (
-          <View style={styles.slate}>
-            <Text style={[styles.slateTitle, { fontSize: s(30) }]}>Nothing playable on this channel</Text>
-            <Text style={[styles.slateBody, { fontSize: s(20) }]}>Choose another video or channel. The watch timer keeps counting down.</Text>
+    <ScrollView
+      style={styles.playingRoot}
+      contentContainerStyle={[
+        styles.playingContent,
+        {
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+          paddingTop: marginTop,
+          paddingBottom: marginBottom,
+        },
+      ]}
+      accessibilityLabel="Playing YouTube"
+    >
+      <View
+        style={[
+          styles.bezel,
+          {
+            width: glassWidth + chromeX,
+            borderRadius: s(28),
+            paddingHorizontal: padX,
+            paddingTop: padTop,
+            paddingBottom: padBottom,
+            gap,
+          },
+        ]}
+      >
+        <View style={[styles.lip, { borderRadius: s(18), padding: lipPad }]}>
+          {/* Nothing may draw over the YouTube viewport: no glare, shield or readout. */}
+          <View style={[styles.glass, { height: glassHeight }]}>
+            {player.attached && !noPlayableSlate && videoId ? (
+              <YoutubePlayerView
+                ref={player.nativeRef}
+                style={styles.player}
+                onPlayerEvent={player.onNativeEvent}
+              />
+            ) : (
+              <View style={styles.slate}>
+                <Text style={[styles.slateTitle, { fontSize: s(30) }]}>
+                  Nothing playable on this channel
+                </Text>
+                <Text style={[styles.slateBody, { fontSize: s(20) }]}>
+                  {Platform.isTV
+                    ? "Change the channel with your remote."
+                    : "Choose another video or channel."}{" "}
+                  The watch timer keeps counting down.
+                </Text>
+              </View>
+            )}
           </View>
-        )}
-      </View>
-      <View style={{ width: glassWidth, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: s(8) }}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.chN, { fontSize: s(22) }]} numberOfLines={1}>
-            {channelLabel ? `CH ${channelLabel} · ` : ""}{activeChannel?.title ?? videoTitle ?? "YouTube"}
-          </Text>
-          <Text style={{ color: colors.muted, fontSize: s(16) }}>YouTube player</Text>
         </View>
-        <QuietLink label="Parent settings" onPress={onOpenSettings} />
-        <View style={styles.led} accessibilityLabel={`${formatRemaining(snapshot.remainingMs)} remaining`}>
-          <Text style={[styles.ledNum, { fontSize: s(26), color: endCount != null ? colors.coral : colors.green }]}>
-            {formatRemaining(snapshot.remainingMs)}
-          </Text>
-          <Text style={[styles.ledCap, { fontSize: s(11) }]}>LEFT</Text>
+        <View style={{ gap: s(8) }} onLayout={onRowsLayout}>
+          {/* Televisions tune with the remote; only touch gets on-screen controls. */}
+          {Platform.isTV ? null : (
+            <View style={[styles.controls, { gap: s(8) }]}>
+              <TransportButton label="Next video" onPress={() => void onNextVideo()} />
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: s(8) }}
+              >
+                {channels.map((channel) => (
+                  <ChannelChip
+                    key={channel.entryId}
+                    number={formatChannelNumber(channel.number)}
+                    title={channel.title}
+                    selected={channel.entryId === channelEntryId}
+                    onPress={() => onTuneChannel(channel.entryId)}
+                  />
+                ))}
+              </ScrollView>
+            </View>
+          )}
+          <View style={[styles.chin, { gap: s(12) }]}>
+            <View style={[styles.chRead, { gap: s(8) }]}>
+              {channelLabel ? (
+                <>
+                  <Text style={[styles.chK, { fontSize: s(14) }]}>CH</Text>
+                  <Text style={[styles.chN, { fontSize: s(32) }]}>{channelLabel}</Text>
+                </>
+              ) : null}
+              <Text
+                style={[styles.chTitle, { fontSize: s(16) }]}
+                numberOfLines={1}
+              >
+                {activeChannel?.title ?? videoTitle ?? "YouTube"}
+              </Text>
+            </View>
+            <QuietLink
+              ref={settingsLinkRef}
+              preferredFocus={Platform.isTV}
+              label="Parent settings"
+              onPress={onOpenSettings}
+              onFocus={() => {
+                settingsFocused.current = true;
+              }}
+              onBlur={() => {
+                settingsFocused.current = false;
+              }}
+            />
+            <View
+              style={styles.led}
+              accessibilityLabel={`${formatRemaining(snapshot.remainingMs)} remaining`}
+            >
+              <Text
+                style={[
+                  styles.ledNum,
+                  { fontSize: s(26) },
+                  endCount != null && styles.ledEnding,
+                ]}
+              >
+                {formatRemaining(snapshot.remainingMs)}
+              </Text>
+              <Text style={[styles.ledCap, { fontSize: s(11) }]}>LEFT</Text>
+            </View>
+          </View>
         </View>
-      </View>
-      <View style={{ width: glassWidth, flexDirection: "row", alignItems: "center", gap: s(8) }}>
-        <TransportButton label="Next video" onPress={() => void onNextVideo()} />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: s(8) }}>
-          {channels.map((channel) => <ChannelChip key={channel.entryId}
-            number={formatChannelNumber(channel.number)} title={channel.title}
-            selected={channel.entryId === channelEntryId} onPress={() => onTuneChannel(channel.entryId)} />)}
-        </ScrollView>
       </View>
     </ScrollView>
   );
 }
+
+/** YouTube's smallest permitted embedded player side, in dp. */
+const MIN_PLAYER = 200;
 
 const TUBE = { bezel: "#14110E", lip: "#0C0B0A", line: "#2A2622" } as const;
 
@@ -595,12 +747,13 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   restFooter: { flexShrink: 0 },
-  playingRoot: {
-    flex: 1,
-    backgroundColor: "#000",
+  playingRoot: { flex: 1, backgroundColor: "#000" },
+  playingContent: {
+    flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
   },
+  controls: { flexDirection: "row", alignItems: "center" },
   keySink: { position: "absolute", width: 1, height: 1, opacity: 0 },
   touchShield: {
     ...StyleSheet.absoluteFill,
@@ -659,7 +812,6 @@ const styles = StyleSheet.create({
   },
   glass: {
     width: "100%",
-    aspectRatio: 16 / 9,
     overflow: "hidden",
     backgroundColor: "#000",
   },
@@ -759,7 +911,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  chRead: { flexDirection: "row", alignItems: "baseline", minWidth: 72 },
+  chRead: { flex: 1, flexDirection: "row", alignItems: "baseline", minWidth: 72 },
+  chTitle: { color: colors.muted, flexShrink: 1 },
   chK: {
     color: colors.amber,
     fontWeight: "700",
@@ -791,6 +944,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 1,
   },
+  ledEnding: { color: colors.coral },
   ledCap: {
     color: colors.amber,
     fontWeight: "700",

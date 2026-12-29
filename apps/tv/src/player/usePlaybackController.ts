@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Platform } from "react-native";
 import {
   cursorFromExpanded,
   type AllowlistEntry,
@@ -218,8 +219,12 @@ export function usePlaybackController(opts: {
 
   useEffect(() => {
     player.setEventHandler((event: PlayerSessionEvent) => {
-      // Keep YouTube’s standard end screen visible; changing video is explicit.
-      if (event.kind === "ended") return;
+      if (event.kind === "ended") {
+        // Touch keeps YouTube’s end screen and has a Next video button. TV has
+        // no such button, so cue the next video; it still waits for play.
+        if (Platform.isTV) void skipToNext();
+        return;
+      }
       if (
         event.kind === "error" &&
         SKIP_IFRAME_ERROR_CODES.has(event.code)
