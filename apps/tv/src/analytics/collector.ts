@@ -13,7 +13,6 @@ export type Action =
   | "content.remove"
   | "ready.continue"
   | "reminders.on"
-  | "reminders.off"
   | "reminders.opened"
   | PresetItem["selection"]
   | "player.tune"

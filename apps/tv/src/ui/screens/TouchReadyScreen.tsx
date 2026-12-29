@@ -19,7 +19,6 @@ import {
   type PlaybackChannel,
 } from "../../player/channels";
 import { colors } from "../../theme/tokens";
-import { ReminderInvitation } from "../components/ReminderControls";
 import { CrossfadeImage } from "../components/CrossfadeImage";
 import { ScreenAtmosphere, TimerMark } from "../components/ScreenChrome";
 import { usePressScale } from "../motion/usePressScale";
@@ -139,7 +138,6 @@ function touchMetrics(
 /** Ready screen for phones and tablets: the up-next poster is the play button's twin. */
 export function TouchReadyScreen({
   snapshot,
-  reminders,
   onContinue,
   onOpenSettings,
   onManageContent,
@@ -219,7 +217,6 @@ export function TouchReadyScreen({
         busy={busy}
         onPress={act}
       />
-      {reminders ? <ReminderInvitation reminders={reminders} /> : null}
     </View>
   );
 

@@ -45,56 +45,28 @@ internal object ReminderScheduler {
   }
 
   @Synchronized
-  fun state(context: Context): Map<String, Boolean> {
-    val prefs = prefs(context)
-    return mapOf(
-      "available" to supported(context),
-      "enabled" to prefs.getBoolean("enabled", false),
-      "allowed" to allowed(context),
-      "asked" to prefs.getBoolean("asked", false),
-      "dismissed" to prefs.getBoolean("dismissed", false)
-    )
+  fun state(context: Context): Map<String, Boolean> = mapOf(
+    "available" to supported(context),
+    "allowed" to allowed(context),
+    "asked" to prefs(context).getBoolean("asked", false)
+  )
+
+  /** The permission prompt is shown once. After that, Android settings is the switch. */
+  @Synchronized
+  fun markAsked(context: Context) {
+    check(prefs(context).edit().putBoolean("asked", true).commit())
   }
 
-  @Synchronized
-  fun prepare(context: Context) {
-    if (!supported(context)) return
-    if (Build.VERSION.SDK_INT >= 26) {
-      val channel = NotificationChannel(CHANNEL, "LittlePlay reminders", NotificationManager.IMPORTANCE_LOW).apply {
-        description = "Optional reminders after a few days away from LittlePlay"
-        setSound(null, null)
-        enableVibration(false)
-        enableLights(false)
-        setShowBadge(false)
-      }
-      manager(context)?.createNotificationChannel(channel)
+  private fun createChannel(context: Context) {
+    if (Build.VERSION.SDK_INT < 26) return
+    val channel = NotificationChannel(CHANNEL, "LittlePlay reminders", NotificationManager.IMPORTANCE_LOW).apply {
+      description = "Reminders after a few days away from LittlePlay"
+      setSound(null, null)
+      enableVibration(false)
+      enableLights(false)
+      setShowBadge(false)
     }
-    check(prefs(context).edit().putBoolean("asked", true).putBoolean("dismissed", true).commit())
-  }
-
-  @Synchronized
-  fun dismiss(context: Context) {
-    check(prefs(context).edit().putBoolean("dismissed", true).commit())
-  }
-
-  @Synchronized
-  fun setEnabled(context: Context, enabled: Boolean, active: Boolean): Boolean {
-    if (enabled && !allowed(context)) return false
-    val prefs = prefs(context)
-    if (!prefs.edit().putBoolean("enabled", enabled).putBoolean("dismissed", true).commit()) return false
-    if (!enabled) {
-      prefs.edit().remove("lastVisit").remove("sentMask").commit()
-      cancel(context, clearNotices = true)
-      return true
-    }
-    try {
-      visit(context, active)
-      return true
-    } catch (error: Exception) {
-      prefs.edit().putBoolean("enabled", false).remove("lastVisit").remove("sentMask").commit()
-      cancel(context, clearNotices = true)
-      throw error
-    }
+    manager(context)?.createNotificationChannel(channel)
   }
 
   /** Fixed request codes + a stored revision prevent duplicate and stale alarm delivery. */
@@ -119,7 +91,8 @@ internal object ReminderScheduler {
     foreground = active
     if (!supported(context)) return
     val prefs = prefs(context)
-    if (!prefs.getBoolean("enabled", false) || !allowed(context)) {
+    createChannel(context)
+    if (!allowed(context)) {
       cancel(context, clearNotices = true)
       return
     }
@@ -136,7 +109,7 @@ internal object ReminderScheduler {
     if (!supported(context)) return
     cancel(context, clearNotices = false)
     val prefs = prefs(context)
-    if (!prefs.getBoolean("enabled", false) || !allowed(context)) return
+    if (!allowed(context)) return
     val lastVisit = prefs.getLong("lastVisit", 0L)
     if (lastVisit <= 0L) return
     val revision = prefs.getLong("revision", 0L)
@@ -159,7 +132,7 @@ internal object ReminderScheduler {
       return
     }
     val prefs = prefs(context)
-    if (!prefs.getBoolean("enabled", false) || !allowed(context) || foreground) return
+    if (!allowed(context) || foreground) return
     val day = intent.getIntExtra("day", 0)
     val index = days.indexOf(day)
     if (index < 0) return

@@ -15,7 +15,6 @@ const actions = [
   "content.remove",
   "ready.continue",
   "reminders.on",
-  "reminders.off",
   "reminders.opened",
   "player.tune",
   "player.select_little_bear",

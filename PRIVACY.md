@@ -45,18 +45,19 @@ settings backup only if a parent has signed in with Google.
 LittlePlay checks for a newer version with Google Play, or on TV with
 LittlePlay's Supabase service. This check sends no account or settings.
 
-## Optional local reminders
+## Local reminders
 
-On Android phones and tablets, a parent can choose to receive quiet reminders
-after three and ten days of inactivity. Reminders are off by default and
-can be changed under Parent Settings → Reminders. Android notification
-permission is requested only after the parent chooses to turn reminders on.
-LittlePlay stores the reminder preference, last app visit, and scheduling
-information on the device. It does not use a server, push notification
-tokens, or an account to deliver reminders. Opening a reminder opens
-LittlePlay normally; it does not start a video or skip a break. Because
-reminders are not restricted to a parent’s device user, a child may see them.
-Turning reminders off cancels the scheduled reminders.
+On Android phones and tablets, LittlePlay shows quiet reminders after three
+and ten days of inactivity if notifications are allowed. After timer setup,
+Android 13 and later asks once whether to allow notifications. If they are
+not allowed, LittlePlay sends none. Earlier Android versions allow
+notifications by default. You can turn them off at any time in Android's
+notification settings for LittlePlay. LittlePlay stores the last app visit
+and scheduling information on the device. It does not use a server, push
+notification tokens, or an account to deliver reminders. Opening a reminder
+opens LittlePlay normally; it does not start a video or skip a break.
+Because reminders are not restricted to a parent’s device user, a child may
+see them or answer the permission request.
 
 ## Collection, sharing, and sale
 
@@ -76,7 +77,7 @@ button actions (including which built-in show buttons were selected), broad
 categories of shows added, saved timer lengths and foreground timer use to
 Supabase. Other channel choices share a generic counter. Timer minutes can
 include pauses and buffering. We do not measure playback time by video. Counts include activity during child use.
-Counts include reminder on, off and opened actions if usage sharing is on.
+Counts include reminders allowed and opened if usage sharing is on.
 They exclude reminder schedules, last-visit times, YouTube IDs, custom titles,
 URLs, account IDs and device IDs.
 The service receives network information such as an IP address when the

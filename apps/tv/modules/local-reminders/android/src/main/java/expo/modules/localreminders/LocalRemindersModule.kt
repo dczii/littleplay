@@ -14,11 +14,7 @@ class LocalRemindersModule : Module() {
     Events("onReminderOpened")
 
     Function("state") { ReminderScheduler.state(context()) }
-    Function("prepare") { ReminderScheduler.prepare(context()) }
-    Function("dismiss") { ReminderScheduler.dismiss(context()) }
-    Function("setEnabled") { enabled: Boolean, active: Boolean ->
-      ReminderScheduler.setEnabled(context(), enabled, active)
-    }
+    Function("markAsked") { ReminderScheduler.markAsked(context()) }
     Function("visit") { active: Boolean -> ReminderScheduler.visit(context(), active) }
     Function("takeOpened") {
       val activityIntent = appContext.currentActivity?.intent

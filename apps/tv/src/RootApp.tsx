@@ -152,7 +152,6 @@ function AcceptedApp({ session }: { session: SessionApi }) {
   const settings = (
     <ParentSettingsScreen
       sharing={sharing}
-      reminders={session.reminders}
       music={music}
       snapshot={parent.catalogOnly && session.basicPolicy
         ? { ...session.snapshot, policy: session.basicPolicy }
@@ -237,7 +236,6 @@ function AcceptedApp({ session }: { session: SessionApi }) {
     screenKey = "phase-ready";
     screen = (
       <ReadyScreen
-        reminders={session.reminders}
         snapshot={session.snapshot}
         allowlistEmpty={entries.length === 0}
         catalogOnly={parent.catalogOnly}

@@ -10,7 +10,7 @@ it("collects reminder actions only after separate usage-sharing consent and acce
   const kv = new SqliteKv(createMemorySqlExecutor());
   const send = vi.fn(async (_body: string, _signal: AbortSignal) => 204);
   const collector = new Collector(() => crypto.randomUUID(), send, "touch");
-  const reminderActions: Action[] = ["reminders.on", "reminders.off", "reminders.opened"];
+  const reminderActions: Action[] = ["reminders.on", "reminders.opened"];
   collector.init(kv, true);
   reminderActions.forEach((action) => collector.action(action));
   await collector.flush();
@@ -22,7 +22,7 @@ it("collects reminder actions only after separate usage-sharing consent and acce
   const batch = JSON.parse(send.mock.calls[0][0]);
   expect(validBatch(batch, Date.now())).toBe(true);
   expect(batch.rows.map((row: { metric: { action: Action } }) => row.metric.action)).toEqual(reminderActions);
-  expect(batch.rows).toHaveLength(3);
+  expect(batch.rows).toHaveLength(2);
   for (const row of batch.rows) expect(Object.keys(row.metric).sort()).toEqual(["action", "input", "kind"]);
   batch.rows[0].metric.lastVisit = Date.now();
   expect(validBatch(batch, Date.now())).toBe(false);
