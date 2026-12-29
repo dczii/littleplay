@@ -26,6 +26,7 @@ export const KV_KEYS = {
   channelSpots: "channel_spots",
   phoneLinkToken: "phone_link_token",
   breakMusic: "break_music",
+  remindersCycleCompleted: "reminders.cycle_completed",
 } as const;
 
 export type KvKey = (typeof KV_KEYS)[keyof typeof KV_KEYS];

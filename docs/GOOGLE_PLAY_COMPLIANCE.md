@@ -32,6 +32,12 @@ signed build 32 already distributed to internal testers.
   Terms of Use, API 36 and R8 build-property configuration.
 - Optional usage sharing that a parent turns on in timer setup or Parent settings. Subscriptions remain disabled. Existing subscriptions are not canceled by this change.
   Account settings backup remains available when configured.
+- Optional quiet local inactivity reminders for Android phones and tablets:
+  off by default, explicit notification permission, direct app launch only,
+  no server tokens, no Firebase SDK, inexact alarms and local boot recovery.
+  Permission revocation, real-device scheduling, and child-visible reminder
+  copy must be reviewed before release. The app adds POST_NOTIFICATIONS and
+  RECEIVE_BOOT_COMPLETED; no exact-alarm or vibration permission is needed.
 
 ## Remaining release blockers / owner verification
 
@@ -44,7 +50,9 @@ signed build 32 already distributed to internal testers.
    YouTube and Google sign-in, content rating, appropriate protections for
    mixed audiences, and applicable children's privacy consent. The
    acknowledgement is not verifiable parental consent, and with no PIN a
-   child could change timer settings or turn on usage sharing.
+   child could change timer settings, turn on usage sharing or view/change
+   local reminders. Review the reminder opt-in and copy with the Families
+   assessment.
 3. **Privacy:** Publish a reachable HTTPS Terms and Privacy Policy; confirm
    the live repository links (including visibility). Document all runtime
    network traffic, review whether backup metadata is refreshed/deleted

@@ -1,8 +1,10 @@
 import type { TimerSnapshot } from "@littleplay/core";
+import type { ReminderControls } from "../../reminders/useReminders";
 import type { PlaybackChannel } from "../../player/channels";
 
 export type ReadyProps = {
   snapshot: TimerSnapshot;
+  reminders?: ReminderControls;
   onContinue: () => void;
   onOpenSettings: () => void;
   onManageContent: () => void;

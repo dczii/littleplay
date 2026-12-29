@@ -1,6 +1,6 @@
 import { analytics, analyticsAvailable } from "../analytics";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, type AppStateStatus } from "react-native";
+import { AppState, Platform, type AppStateStatus } from "react-native";
 import {
   addPhoneLinkRequestListener,
   respondPhoneLink,
@@ -33,6 +33,8 @@ import { basicPolicyKey, cyclePolicy, enrollmentKey, readLocal, type AccessCheck
 import { loadCursor, saveCursor as saveAllowlistCursor } from "../player/cursorStore";
 import { TERMS_VERSION, hasAcceptedTerms } from "../compliance/terms";
 import { touchTourEnabled } from "../ui/tour/touchTourConfig";
+import { useReminders, type ReminderControls } from "../reminders/useReminders";
+import { completedReminderCycle } from "../reminders/model";
 
 export type WizardStep = "tour" | "timerSetup" | null;
 
@@ -67,6 +69,7 @@ export type ContentRoute = "choose" | null;
 export type SessionApi = BackupAccess & {
   snapshot: TimerSnapshot | null;
   termsAccepted: boolean;
+  reminders: ReminderControls;
   acceptTerms: () => boolean;
   bootError: string | null;
   wizardStep: WizardStep;
@@ -102,6 +105,7 @@ export type PhonePlayback = {
 export function useAppSession(): SessionApi {
   const sessionRef = useRef<AppSession | null>(null);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [reminderCycleCompleted, setReminderCycleCompleted] = useState(false);
   const [snapshot, setSnapshot] = useState<TimerSnapshot | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
   const [showTour, setShowTour] = useState(false);
@@ -136,14 +140,21 @@ export function useAppSession(): SessionApi {
     saveTimer(session.kv, session.engine.persisted());
   }, []);
 
+  const noteReminderCycle = useCallback((event: TimerEvent, kv: SqliteKv) => {
+    if (Platform.OS !== "android" || Platform.isTV || !completedReminderCycle(event)) return;
+    try { kv.set(KV_KEYS.remindersCycleCompleted, "1"); } catch { /* timer comes first */ }
+    setReminderCycleCompleted(true);
+  }, []);
+
   const applyEvent = useCallback(
     (event: TimerEvent, persist: boolean) => {
       const session = sessionRef.current;
       if (!session) return;
       setSnapshot(event.snapshot);
       if (persist) persistAll();
+      noteReminderCycle(event, session.kv);
     },
-    [persistAll],
+    [persistAll, noteReminderCycle],
   );
 
   const publishPhoneLink = useCallback(() => {
@@ -186,6 +197,10 @@ export function useAppSession(): SessionApi {
       const event = session.engine.tick(now);
       session.firstTickDone = true;
       setSnapshot(event.snapshot);
+      if (Platform.OS === "android" && !Platform.isTV) {
+        try { setReminderCycleCompleted(session.kv.get(KV_KEYS.remindersCycleCompleted) === "1"); } catch { /* optional */ }
+      }
+      noteReminderCycle(event, session.kv);
       setAllowlistEntries(session.allowlist.list());
       setAllowlistRepo(session.allowlist);
       if (subscriptionsEnabled) {
@@ -195,7 +210,7 @@ export function useAppSession(): SessionApi {
     } catch (err) {
       setBootError(err instanceof Error ? err.message : String(err));
     }
-  }, [persistAll]);
+  }, [persistAll, noteReminderCycle]);
 
   useEffect(() => {
     const sub = addPhoneLinkRequestListener((event) => {
@@ -413,6 +428,7 @@ export function useAppSession(): SessionApi {
   changePolicyRef.current = (watch, rest) => changePolicy(watch, rest, "phone");
 
   const configured = snapshot != null && snapshot.phase !== "Setup";
+  const reminders = useReminders(termsAccepted && configured, reminderCycleCompleted);
   const watch = Math.round((snapshot?.policy.watchDurationMs ?? 0) / 60_000);
   const rest = Math.round((snapshot?.policy.restDurationMs ?? 0) / 60_000);
   const backupSettings = useMemo(() => configured
@@ -487,6 +503,7 @@ export function useAppSession(): SessionApi {
   return {
     snapshot,
     termsAccepted,
+    reminders,
     acceptTerms,
     bootError,
     wizardStep: effectiveWizard,

@@ -1,0 +1,74 @@
+# LittlePlay notifications plan
+
+**Status:** Phase 1 implemented locally December 29, 2026; native store build and physical-device checks pending. Phase 2 remains proposed.
+
+**Goal:** Remind parents about LittlePlay when the app has not been opened for a few days.
+
+**Approach:** Start with reminders scheduled on the device, not server push. Each time the app opens, it cancels the old reminders and sets new ones. If the family stays away, a reminder appears. This needs no server, account, device token or upload of when a family last visited, which suits the [privacy policy](../PRIVACY.md).
+
+## Phase 1: inactivity reminders on phones and tablets
+
+| Decision | Proposal |
+| --- | --- |
+| **Timing** | Around 10:00 local time, 3 days after the last visit and again at 10 days. Then stop until the app is next opened. |
+| **Audience** | Parents, after timer setup is complete. Off by default. |
+| **Asking** | Show a small card on the Ready screen after the first completed watch and break cycle. Show Android's permission prompt only if the parent taps **Turn on reminders**. |
+| **Control** | A "Reminders" row in Parent Settings, with a link to Android settings if permission is blocked. |
+| **Tap** | Opens the app normally. It never starts a video or skips a break. |
+| **Style** | Quiet: no sound, vibration or badge. |
+
+### Suggested copy
+
+- **Day 3:** "Planning some screen time? Your LittlePlay timer is ready when you are."
+- **Day 10:** "Want to change things up? Review your child's shows and timer."
+
+Avoid guilt, streaks, show titles and "your child misses you". A child may see the notification or turn reminders on; reminders rely on adult supervision.
+
+### Implementation
+
+1. **Local Expo Android module.** The recommended `expo-notifications` package could not be downloaded in the restricted workspace. Instead [local-reminders](../apps/tv/modules/local-reminders/) uses Android’s inexact AlarmManager, quiet notification channel, and local preferences through Expo’s existing local module autolinking. This avoids adding Firebase or an external dependency. Only phones and tablets are eligible (both JS and native device checks).
+2. **Calendar and scheduling.** Day 3 and day 10 at about 10:00 local time, calculated as calendar days across DST. Two fixed alarm IDs, revision checks and delivery flags prevent duplicate reminders. Future alarms are restored after reboot, package updates, and clock/time-zone changes. Overdue alarms are not replayed during restoration. No exact-alarm permission.
+3. **Connect to the app.** [Session](../apps/tv/src/app/session.ts) records the first completed watch and break cycle as a local flag. [Reminder controls](../apps/tv/src/reminders/useReminders.ts) refresh alarms on foreground/background and cancel them when off. Failure stays isolated from the timer. Tapping a reminder launches the existing activity and never changes the timer or player.
+4. **Parent controls.** [Ready invitation](../apps/tv/src/ui/screens/TouchReadyScreen.tsx) appears once after a completed cycle. The parent can turn on reminders or dismiss the invitation. [Parent Settings](../apps/tv/src/ui/screens/ParentSettingsScreen.tsx) supports on/off, blocked-permission feedback and an Android settings link. Old native builds and TVs hide the feature.
+5. **Opt-in analytics.** Added `reminders.on`, `reminders.off`, and `reminders.opened` to the [collector](../apps/tv/src/analytics/collector.ts) and [ingest validator](../supabase/functions/analytics-ingest/validate.ts). No scheduling timestamps, identifiers or individual retention metrics are uploaded. Deploy the validator update before the new app is distributed so the existing ingest service accepts these action names.
+6. **Privacy and release.** [Privacy policy](../PRIVACY.md), bundled policy and [Play compliance notes](GOOGLE_PLAY_COMPLIANCE.md) updated. A fresh native Android build is required; no store release has been made.
+
+### Verification
+
+- Passed: TypeScript typecheck, full core and app unit suites (218 tests), lint (existing warnings only).
+- Passed: native calendar tests for local 10:00 targets, spring/fall DST and not restoring delivered/overdue alarms (run `pnpm --filter tv test:reminder-dates` on a JDK host).
+- Passed: Expo Android autolinking detects the module; the notification icon compiles with AAPT2; its Kotlin and Java sources compile against the installed Android SDK, Expo Modules Core and React Native API jars (resource ID stub for this isolated compile).
+- Pending: full native Gradle build (Gradle cache writes and local sockets blocked by workspace permissions), merged release manifest, device delivery and UI tests, and analytics validator deployment.
+
+**Verification rerun (December 29, 2026):** Using the existing Node 20.19.4 installation, all 58 core tests and 160 app tests passed, as did the core dependency-boundary check, TypeScript check and standalone Java calendar tests. Lint reported zero errors and 13 existing warnings. Expo Android autolinking again resolved `LocalRemindersModule`. An offline `:app:assembleDebug` retry stopped before compilation because the Gradle wrapper could not write its external cache lock. No new APK or deployed backend changes resulted from this retry.
+
+### Test on a real phone
+
+- Permission allowed, denied and later revoked in Android settings
+- Restart, app update, time zone change and battery saver
+- TV: no reminder UI or scheduled alarms; confirm notification permission is not requested
+- Opening the app before day 3 cancels and resets both reminders
+- Turning reminders off cancels both
+- Tapping a reminder during a break still shows the break
+
+Force-stopping the app cancels reminders until it is next opened. Some manufacturers' battery settings may delay them.
+
+## Phase 2: "New shows added" (only if phase 1 helps)
+
+This needs real server push: Firebase, stored device tokens, a Supabase sending job, token cleanup and new privacy disclosures. Send at most one a week, and only when the catalog has really changed.
+
+## TVs
+
+Leave TVs out of phase 1. Expo lists only Android and iOS support, and it is not confirmed that Google TV shows these notifications reliably. TV-only families also use a web page on their phone, not the app, so there is no phone app to notify. Reaching them would need a signed-in phone app or email.
+
+## Before release
+
+No specific rule on re-engagement notifications was found in the Google Play Families page, but that is not clearance. The [compliance notes](GOOGLE_PLAY_COMPLIANCE.md) list target ages and children's consent as unresolved. Include reminders in that review.
+
+## Sources
+
+- [Android schedule alarms](https://developer.android.com/develop/background-work/services/alarms)
+- [Android notification channels](https://developer.android.com/develop/ui/views/notifications/channels)
+- [Expo notifications, SDK 57 (original proposal)](https://docs.expo.dev/versions/v57.0.0/sdk/notifications/)
+- [Android notification permission](https://developer.android.com/develop/ui/views/notifications/notification-permission)
+- [Google Play Families policies](https://support.google.com/googleplay/android-developer/answer/9893335?hl=en)

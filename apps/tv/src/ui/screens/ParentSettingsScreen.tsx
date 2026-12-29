@@ -19,12 +19,15 @@ import { TouchButton } from "../components/TouchButton";
 import { ScreenHeader, ScreenShell } from "../components/ScreenChrome";
 import { colors, useLayout } from "../../theme/tokens";
 
+import type { ReminderControls } from "../../reminders/useReminders";
+import { ReminderSettings } from "../components/ReminderControls";
 import type { BreakMusic } from "../../music/useBreakMusic";
 import { YOUTUBE_TERMS_URL } from "../../compliance/terms";
 import { PolicyViewer, type PolicyKind } from "../components/PolicyViewer";
 
 type Props = {
   sharing?: ReactNode;
+  reminders?: ReminderControls;
   music: BreakMusic;
   snapshot: TimerSnapshot;
   allowlistCount: number;
@@ -497,6 +500,7 @@ const styles = StyleSheet.create({
 
 function TouchParentSettings({
   sharing,
+  reminders,
   music,
   snapshot,
   allowlistCount,
@@ -546,6 +550,7 @@ function TouchParentSettings({
                 onChange={(next) => setError(onChangePolicy(watch, next))} />
               <TouchButton label={music.on ? "Turn break music off" : "Turn break music on"}
                 onPress={music.toggle} />
+              {reminders ? <ReminderSettings reminders={reminders} /> : null}
             </View>
             <View style={touch.card}>
               <Text accessibilityRole="header" style={touch.heading}>Allowed content</Text>
