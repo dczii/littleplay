@@ -14,7 +14,12 @@
     "touch-tour-store": {
       "extends": "production",
       "environment": "production",
-      "env": { "EXPO_TV": "1", "EXPO_PUBLIC_TOUCH_TOUR_ENABLED": "1" }
+      "env": {
+        "EXPO_TV": "1",
+        "EXPO_PUBLIC_TOUCH_TOUR_ENABLED": "1",
+        "EAS_BUILD_DISABLE_MAVEN_CACHE": "1",
+        "JAVA_TOOL_OPTIONS": "-Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=1000 -Dorg.gradle.internal.network.retry.max.attempts=8 -Dorg.gradle.internal.network.retry.initial.backOff=1000"
+      }
     },
     "production": {
       "distribution": "store",

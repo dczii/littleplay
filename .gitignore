@@ -41,3 +41,6 @@ expo-env.d.ts
 # Supabase CLI local state
 supabase/.branches/
 supabase/.temp/
+
+# Claude Code worktrees (also keeps them out of EAS uploads)
+.claude/worktrees/
