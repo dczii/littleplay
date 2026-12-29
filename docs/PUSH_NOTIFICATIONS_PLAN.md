@@ -44,14 +44,29 @@ Avoid guilt, streaks, show titles and "your child misses you". A child may see t
 
 **Verification rerun (December 29, 2026):** Using the existing Node 20.19.4 installation, all 58 core tests and 160 app tests passed, as did the core dependency-boundary check, TypeScript check and standalone Java calendar tests. Lint reported zero errors and 13 existing warnings. Expo Android autolinking again resolved `LocalRemindersModule`. An offline `:app:assembleDebug` retry stopped before compilation because the Gradle wrapper could not write its external cache lock. No new APK or deployed backend changes resulted from this retry.
 
-### Test on a real phone
+### Phase 1 completion and release checklist
 
-- Permission allowed, denied and later revoked in Android settings
-- Restart, app update, time zone change and battery saver
-- TV: no reminder UI or scheduled alarms; confirm notification permission is not requested
-- Opening the app before day 3 cancels and resets both reminders
-- Turning reminders off cancels both
-- Tapping a reminder during a break still shows the break
+**Source and automated checks — complete**
+
+- [x] Implement optional, device-local Android reminders, with Day 3 and Day 10 scheduling.
+- [x] Add parent invitation, settings controls, and TV exclusion.
+- [x] Add privacy disclosures and consent-gated analytics action validation.
+- [x] Pass all 218 core/app tests, native calendar tests, typecheck, and lint (no errors).
+- [x] Verify native Expo module discovery and publish the implementation to the feature branch.
+
+**Build, device verification and rollout — pending**
+
+- [ ] Build and install a fresh native Android internal test APK or app bundle; verify the merged manifest.
+- [ ] Test on an Android phone and tablet: permission allowed, denied and later revoked; invitation dismissal; settings on/off.
+- [ ] Verify reminder delivery and quiet notification behavior, restart, app update, time zone change and battery saver.
+- [ ] Verify TV: no reminder UI or scheduled alarms and no notification permission request.
+- [ ] Confirm opening the app before day 3 cancels and resets both reminders, and turning reminders off cancels both.
+- [ ] Confirm tapping a reminder during a break still shows the break without starting playback.
+- [ ] Review Google Play Families compliance and publish the updated privacy policy before distribution.
+- [ ] Deploy and verify the analytics ingest validator update before distributing the new app.
+- [ ] Record device results and approve the versioned release before merging or distributing publicly.
+
+Phase 1 is source-complete, not release-verified. Phase 2 has not started; proceed only after Phase 1 device validation and a review of whether the reminders are useful.
 
 Force-stopping the app cancels reminders until it is next opened. Some manufacturers' battery settings may delay them.
 
