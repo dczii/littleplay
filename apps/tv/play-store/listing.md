@@ -27,6 +27,14 @@ or control all content or advertising. Adult supervision is recommended.
 YouTube playback requires internet access and current content availability.
 YouTube is a trademark of Google LLC. LittlePlay is not affiliated with YouTube.
 
+## Release notes — 1.2.30 (38)
+
+LittlePlay can now send a quiet reminder on phones and tablets after 3 and 10
+days away. Android 13 and later will ask you to allow notifications. If you
+choose not to, no reminders are sent. You can change this any time in
+Android's notification settings. Reminders make no sound, and never start a
+video or skip a break.
+
 ## Release notes — compliance build (pending validation)
 
 Adds parent acceptance of the terms and privacy policy, restores standard

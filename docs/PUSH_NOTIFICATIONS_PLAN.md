@@ -2,7 +2,7 @@
 
 **Status:** Phase 1 implemented December 29, 2026 and merged to `main`. Checked on one Android phone; a real alarm firing, tablet, TV and store build checks pending. Phase 2 remains proposed.
 
-**Implementation commit:** [`620ca91`](https://github.com/dczii/littleplay/commit/620ca915006b3cc998b9de4212129aa42f936ef1). The branch is based on `main` at `2c3849f`; the reminder-specific changes were published without the unrelated local documentation and design cleanup. Reminders were made automatic afterwards (see the decision below). No version bump, store release or Supabase deployment has been performed.
+**Implementation commit:** [`620ca91`](https://github.com/dczii/littleplay/commit/620ca915006b3cc998b9de4212129aa42f936ef1). The branch is based on `main` at `2c3849f`; the reminder-specific changes were published without the unrelated local documentation and design cleanup. Reminders were made automatic afterwards (see the decision below). Version 1.2.30 (38) carries it to internal testing. The analytics validator has not been deployed.
 
 **Goal:** Remind parents about LittlePlay when the app has not been opened for a few days.
 

@@ -3,8 +3,9 @@
 This document applies to versions 1.2.26 (version code 34), 1.2.27
 (version code 35, which adds optional break music), 1.2.28 (version code
 36, which restores the TV set frame outside the player and, on TV only, cues
-the next video when one ends instead of keeping the end screen) and 1.2.29
-(version code 37, which adds the shared Popular and New video lists), not the
+the next video when one ends instead of keeping the end screen), 1.2.29
+(version code 37, which adds the shared Popular and New video lists) and 1.2.30
+(version code 38, which adds automatic inactivity reminders), not the
 signed build 32 already distributed to internal testers.
 
 ## Implemented locally

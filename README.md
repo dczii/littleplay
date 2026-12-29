@@ -10,6 +10,20 @@ official YouTube app or protect against uninstalling the app, clearing its
 data, or changing the device clock. Standard YouTube controls and links may
 lead to other content or external playback; adult supervision is recommended.
 
+## Version 1.2.30 (Android version code 38, internal testing)
+
+Phones and tablets can now show a quiet reminder after 3 and 10 days away from
+LittlePlay. After timer setup, Android 13 and later asks once whether to allow
+notifications. If they are not allowed, no reminders are sent. Earlier Android
+versions allow notifications by default. Reminders can be turned off in
+Android's notification settings. They are scheduled on the device, make no
+sound, and never start a video or skip a break. TVs do not show them.
+
+Checked on one phone. A real three-day reminder, tablets and TVs are still to
+be tested.
+
+- [Reminders plan and test results](docs/PUSH_NOTIFICATIONS_PLAN.md)
+
 ## Version 1.2.29 (Android version code 37, internal testing)
 
 Parents can choose from two shared video lists, Popular and New, in the app
