@@ -26,7 +26,7 @@ def api(path, data, method="POST"):
         raise SystemExit(f"{path} returned {error.code}: {error.read(400)!r}") from error
 
 
-# Each query runs solely against the small-cell-suppressed reporting views.
+# Each query runs solely against the private reporting views.
 cards = {
     "Settings": [
         ("Default setup share (%)", "scalar", "settings", """

@@ -28,6 +28,7 @@ services:
       - ../migrations/20261217065809_analytics.sql:/docker-entrypoint-initdb.d/02-analytics.sql:ro
       - ./sample.sql:/docker-entrypoint-initdb.d/03-data.sql:ro
       - ../migrations/20261217065834_space_snapshot.sql:/docker-entrypoint-initdb.d/05-snapshot.sql:ro
+      - ../migrations/20261221063333_include_small_analytics_groups.sql:/docker-entrypoint-initdb.d/06-small-groups.sql:ro
       - ./sample-reader.sql:/docker-entrypoint-initdb.d/04-reader.sql:ro
   metabase:
     image: metabase/metabase@sha256:2b831a247088e69134069729a6a0d22cce4ccda3611b68d891072a47d7ee392a

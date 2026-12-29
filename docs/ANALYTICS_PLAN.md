@@ -1,6 +1,6 @@
 # LittlePlay analytics implementation plan
 
-**Implementation status** — The [pilot](../supabase/analytics/README.md) implements actions, timer choices, foreground windows and broad collection additions. It uses one private daily table and four reporting views. Reporting suppresses sparse cells. LittlePlay ingestion accepts opt-in counts. Built-in channel buttons use fixed action labels. Playback signals remain off.
+**Implementation status** — The [pilot](../supabase/analytics/README.md) implements actions, timer choices, foreground windows and broad collection additions. It uses one private daily table and four reporting views. Reporting includes every positive count. LittlePlay ingestion accepts opt-in counts. Built-in channel buttons use fixed action labels. Playback signals remain off.
 
 **Stack** — Supabase Postgres and Edge Functions for ingestion, Metabase for internal reporting. Collection stays disabled until the release checks below pass. This plan targets the Expo app in `apps/tv`. No changes to the Kotlin app or timer engine are required.
 
@@ -56,7 +56,7 @@ Add a typed collector under `apps/tv/src/analytics/` with a closed union of the 
 
 Start with a private [Metabase Open Source](https://www.metabase.com/start/oss) deployment, a persistent application database separate from LittlePlay data, and a [PostgreSQL connection](https://www.metabase.com/docs/latest/databases/connections/postgresql) over TLS. Give a dedicated reporting role read access only to curated reporting views. Verify effective grants including inherited public privileges. Keep raw tables, receipts, backups, auth and purchases inaccessible. Disable public sharing and restrict dashboard access to the product team.
 
-Build one dashboard with a UTC date filter defaulting to the last 30 complete days. Display the last refresh time and mark the most recent seven days provisional for offline uploads. Group sparse categories into Other before exposing results. Start with a minimum of ten observations per displayed group, which does not guarantee ten distinct households.
+Build one dashboard with a UTC date filter defaulting to the last 30 complete days. Display the last refresh time and mark the most recent seven days provisional for offline uploads. Include counts starting at one. Counts measure observations and may include repeated actions from the same household.
 
 | Tab | Cards and calculations |
 | --- | --- |
@@ -78,4 +78,4 @@ Return no data for zero denominators. Compute ratios from summed counts, never f
 | E. Pilot | Complete the disclosure and policy reviews. Use consenting adult testers first. Compare scripted actions to database totals and dashboard results. Monitor failures and roll back by disabling collection and ingestion |
 | F. Playback follow-up | Only after separate clearance, test selection, automatic advance, pause/resume, player failures and stale callbacks. Confirm starts never appear as selections |
 
-Run `pnpm test` and the [Supabase local verification commands](../supabase/README.md#local-verification) with new collector, SQL and endpoint tests during implementation. For dashboard acceptance, seed 30 default setups, 20 custom setups and 15 edits. Expect a 60% default setup share even after retries. Verify small groups are suppressed and no raw identifiers appear in captured requests or Metabase.
+Run `pnpm test` and the [Supabase local verification commands](../supabase/README.md#local-verification) with new collector, SQL and endpoint tests during implementation. For dashboard acceptance, seed 30 default setups, 22 custom setups and 15 edits. Expect a 57.7% default setup share even after retries. Verify single observations appear and no raw identifiers appear in captured requests or Metabase.

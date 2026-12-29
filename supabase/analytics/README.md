@@ -22,7 +22,7 @@ Keep this sandbox separate from live data. To build a second dashboard with a ho
 
 ## Verify in isolation
 
-1. Apply [the migration](../migrations/20261217065809_analytics.sql) in a disposable Supabase project. Run the [local checks](../README.md#local-verification). Use the direct Postgres connection with a migration role for the two commands below. The verification transaction truncates only the two analytics tables and rolls back. Never run these fixtures in production.
+1. Apply the [analytics](../migrations/20261217065809_analytics.sql), [snapshot](../migrations/20261217065834_space_snapshot.sql) and [small group](../migrations/20261221063333_include_small_analytics_groups.sql) migrations in order in a disposable Supabase project. Run the [local checks](../README.md#local-verification). Use the direct Postgres connection with a migration role for the two commands below. The verification transaction truncates only the two analytics tables and rolls back. Never run these fixtures in production.
 2. Run the following from the repo root. The second command leaves synthetic data dated yesterday for Metabase. The fixed batch ID makes replay safe within receipt retention.
 
    ```sh
@@ -46,8 +46,8 @@ Before connecting, inspect inherited PUBLIC grants and any security-definer func
 
 Set `MB_URL` to the HTTPS instance root, `MB_DATABASE_ID` to the numeric reporting connection ID and `MB_COLLECTION_ID` to the restricted collection ID. Inject `MB_API_KEY` or a short-lived `MB_SESSION` via the environment. The creating identity needs native query access and collection write permission. Run `python3 supabase/analytics/dashboard.py` once. Each run creates a new dashboard and 14 saved questions. Tested with Metabase v0.66.1.1. Remove any partial copies before retrying.
 
-- The default filter covers the last 30 complete UTC days. The latest seven days may still receive delayed uploads. Views omit daily dimension combinations with fewer than ten observations. Small pilots may show empty charts. All percentages are based on visible cells only and can be biased by this suppression.
-- The fixture shows 60% default setup share, 37 additions, 75 clicks and 60% foreground utilization. Setup defaults are 15/30. If the defaults change, version the metric before comparing different releases. Settings edits include each saved step. Input is inferred from TV versus touch layout except for paired-phone requests.
+- The default filter covers the last 30 complete UTC days. The latest seven days may still receive delayed uploads. All positive daily counts are included, even a single observation. Keep reports private because small groups can reveal individual choices.
+- The fixture shows 57.7% default setup share, 37 additions, 75 clicks and 60% foreground utilization. Setup defaults are 15/30. If the defaults change, version the metric before comparing different releases. Settings edits include each saved step. Input is inferred from TV versus touch layout except for paired-phone requests.
 - Content counts reflect committed additions to broad groups. User-supplied links are labeled other. Timer use includes buffering, pauses and settings overlays while the timer runs in the foreground. Incomplete observations are excluded from utilization. No video rankings or playback durations are collected.
 
 ## Exercise an opt-in test build
