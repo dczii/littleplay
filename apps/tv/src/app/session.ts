@@ -98,6 +98,8 @@ export type SessionApi = BackupAccess & {
 export type PhonePlayback = {
   currentId: () => string | null;
   tune: (entryId: string) => Promise<void>;
+  isPlaying: () => boolean | null;
+  setPlaying: (playing: boolean) => Promise<boolean>;
 };
 
 export function useAppSession(): SessionApi {
@@ -241,6 +243,7 @@ export function useAppSession(): SessionApi {
                   restMin: Math.round(policy.restDurationMs / 60_000),
                   remainingMs: snap.remainingMs,
                   currentId: phoneChannelId(snap.phase, liveId, cursorId),
+                  playing: phonePlaybackRef.current?.isPlaying() ?? null,
                 };
               },
               tune: async (entryId) => {
@@ -249,6 +252,8 @@ export function useAppSession(): SessionApi {
                 await playback.tune(entryId);
                 analytics.selectChannel(entryId, "phone_link");
               },
+              setPlaying: async (playing) =>
+                (await phonePlaybackRef.current?.setPlaying(playing)) ?? false,
               saveCursor: (entryId) => {
                 saveAllowlistCursor(session.kv, { entryId, index: 0 });
                 analytics.selectChannel(entryId, "phone_link");

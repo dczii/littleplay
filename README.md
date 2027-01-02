@@ -10,6 +10,17 @@ official YouTube app or protect against uninstalling the app, clearing its
 data, or changing the device clock. Standard YouTube controls and links may
 lead to other content or external playback; adult supervision is recommended.
 
+## Version 1.2.31 (Android version code 39, internal testing)
+
+On TV, videos now start by themselves: after Continue watching, when the
+channel changes, and when one video ends and the next begins. The watch timer
+still ends playback, and a new watch window still needs Continue watching.
+Phones and tablets still wait for play. The phone page opened from the TV's QR
+code has a Play/Pause button for the video on the TV.
+
+Covered by automated tests and a browser check of the phone page. Autoplay on a
+real TV is still to be tested.
+
 ## Version 1.2.30 (Android version code 38, internal testing)
 
 Phones and tablets can now show a quiet reminder after 3 and 10 days away from

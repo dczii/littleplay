@@ -303,6 +303,7 @@ function actions(snapshot: PhoneSnapshot, extra: Partial<PhoneActions> = {}): Ph
   return {
     snapshot: () => snapshot,
     tune: async () => {},
+    setPlaying: async () => true,
     saveCursor: () => {},
     changePolicy: policyError,
     ...extra,
@@ -323,6 +324,7 @@ describe("phone remote", () => {
         restMin: 30,
         remainingMs: 120_000,
         currentId: "dQw4w9WgXcQ",
+        playing: null,
       }),
     );
     expect(listed.status).toBe(200);
@@ -336,6 +338,7 @@ describe("phone remote", () => {
         },
       ],
       currentId: "dQw4w9WgXcQ",
+      playing: null,
       phase: "Playing",
       watchMin: 15,
       restMin: 30,
@@ -364,6 +367,7 @@ describe("phone remote", () => {
           restMin: 30,
           remainingMs: 0,
           currentId: "dQw4w9WgXcQ",
+          playing: null,
         },
         { tune, saveCursor },
       ),
@@ -384,6 +388,7 @@ describe("phone remote", () => {
       restMin: 30,
       remainingMs: 0,
       currentId: null,
+      playing: null,
     };
     const tuned = await handlePhoneRequest(
       allowlist,
@@ -417,6 +422,31 @@ describe("phone remote", () => {
     expect(tune).toHaveBeenCalledTimes(1);
   });
 
+  it("plays and pauses the video on the TV", async () => {
+    const snapshot = {
+      phase: "Playing" as const, watchMin: 15, restMin: 30, remainingMs: 0,
+      currentId: "dQw4w9WgXcQ", playing: true,
+    };
+    const send = (method: string, route: string, body: string, setPlaying: PhoneActions["setPlaying"]) =>
+      handlePhoneRequest(
+        repo(), { method, route, body, entryId: "" }, { now }, actions(snapshot, { setPlaying }),
+      );
+    const setPlaying = vi.fn(async () => true);
+
+    const paused = await send("PUT", "playback", '{"playing":false}', setPlaying);
+    expect(paused.status).toBe(200);
+    expect(setPlaying).toHaveBeenCalledWith(false);
+    await send("PUT", "playback", '{"playing":true}', setPlaying);
+    expect(setPlaying).toHaveBeenLastCalledWith(true);
+
+    expect((await send("PUT", "playback", '{"playing":"yes"}', setPlaying)).status).toBe(400);
+    expect(setPlaying).toHaveBeenCalledTimes(2);
+    expect((await send("PUT", "playback", '{"playing":true}', async () => false)).status).toBe(409);
+
+    const current = await send("GET", "now", "", setPlaying);
+    expect(JSON.parse(current.body)).toEqual({ id: "dQw4w9WgXcQ", playing: true });
+  });
+
   it("returns the timer bounds error and accepts an in-range policy", async () => {
     const allowlist = repo();
     const request = (watchMin: number, restMin: number) =>
@@ -435,6 +465,7 @@ describe("phone remote", () => {
           restMin: 30,
           remainingMs: 0,
           currentId: null,
+          playing: null,
         }),
       );
 
@@ -465,7 +496,7 @@ describe("enrolled phone catalog", () => {
   const request = (method: string, route: string, payload: unknown = {}, entryId = "") =>
     ({ method, route, body: JSON.stringify(payload), entryId });
   const snapshot: PhoneSnapshot = {
-    phase: "Playing", watchMin: 15, restMin: 30, remainingMs: 3000, currentId: "custom",
+    phase: "Playing", watchMin: 15, restMin: 30, remainingMs: 3000, currentId: "custom", playing: null,
   };
 
   it("adds genuine built-in shows idempotently and ignores client-supplied metadata", async () => {
@@ -633,7 +664,7 @@ describe("TV sign-in from the phone remote", () => {
     const deps = { now, phoneBackupEnabled: true };
     const remote = await handlePhoneRequest(
       repo(), { method: "GET", route: "remote", body: "", entryId: "" }, deps,
-      actions({ phase: "Setup", watchMin: 15, restMin: 30, remainingMs: 0, currentId: null }),
+      actions({ phase: "Setup", watchMin: 15, restMin: 30, remainingMs: 0, currentId: null, playing: null }),
     );
     expect(JSON.parse(remote.body).phoneBackupEnabled).toBe(true);
     const start = await handlePhoneRequest(

@@ -405,6 +405,11 @@
         gap: 0.65rem;
         margin: 0 0 0.4rem;
       }
+      #play-pause {
+        width: 100%;
+        min-height: 3.25rem;
+        margin: 0.25rem 0 0;
+      }
       .remote button,
       .stepper button,
       .preset {
@@ -710,6 +715,7 @@
             <p id="ch-now">Channel</p>
             <button type="button" id="next">Right</button>
           </div>
+          <button type="button" id="play-pause" disabled>Play</button>
           <div class="volume">
             <label for="volume">TV volume</label>
             <input id="volume" type="range" value="0" disabled aria-describedby="volume-status" />
@@ -868,6 +874,8 @@
       const bannerEl = document.getElementById("banner");
       const prevButton = document.getElementById("prev");
       const nextButton = document.getElementById("next");
+      const playButton = document.getElementById("play-pause");
+      const playbackApi = base + "/api/playback";
       const chNowEl = document.getElementById("ch-now");
       const volumeInput = document.getElementById("volume");
       const volumeValue = document.getElementById("volume-value");
@@ -901,6 +909,9 @@
       let lastLinks = [];
       let ready = false;
       let picking = false;
+      let playing = null;
+      let playBusy = false;
+      let playGen = 0;
       let pendingVolume = null;
       let volumeBusy = false;
       let watchMin = null;
@@ -1003,6 +1014,41 @@
         const minutes = Math.floor(total / 60);
         const seconds = String(total % 60).padStart(2, "0");
         return name + " · " + minutes + ":" + seconds + " left";
+      }
+
+      // True or false while a video is on the TV, null when there is none.
+      function showPlayback(value) {
+        playing = typeof value === "boolean" ? value : null;
+        playButton.disabled = playing === null;
+        playButton.textContent = playing ? "Pause" : "Play";
+      }
+
+      async function togglePlayback() {
+        if (playBusy || playing === null) return;
+        const target = !playing;
+        playBusy = true;
+        playGen++;
+        setError("");
+        showPlayback(target);
+        try {
+          const res = await fetch(playbackApi, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ playing: target }),
+          });
+          const data = await res.json().catch(function () {
+            return {};
+          });
+          if (!res.ok) {
+            showPlayback(res.status === 409 ? null : !target);
+            setError(data.error || "Could not control the video.");
+          }
+        } catch (_err) {
+          showPlayback(!target);
+          setError(NO_TV);
+        } finally {
+          playBusy = false;
+        }
       }
 
       function channelLine() {
@@ -1276,6 +1322,7 @@
 
       async function loadRemote() {
         const gen = ++linksGen;
+        const playAt = playGen;
         const res = await fetch(remoteApi);
         if (!res.ok) throw new Error("load");
         const data = await res.json();
@@ -1294,6 +1341,7 @@
         watchMin = Number.isFinite(data.watchMin) ? data.watchMin : null;
         restMin = Number.isFinite(data.restMin) ? data.restMin : null;
         phaseEl.textContent = phaseLine(data);
+        if (playAt === playGen) showPlayback(data.playing);
         paintMinutes();
         if (gen === linksGen) {
           render(Array.isArray(data.links) ? data.links : []);
@@ -1323,9 +1371,12 @@
       async function checkNow() {
         if (!ready || picking) return;
         try {
+          const playAt = playGen;
           const res = await fetch(nowApi);
           if (!res.ok) return;
           const data = await res.json();
+          // A tap made while this read was on its way wins.
+          if (playAt === playGen) showPlayback(data.playing);
           if ((data.catalogOnly === true) !== catalogOnly) {
             await loadRemote();
             return;
@@ -1388,6 +1439,8 @@
           shownId = typeof data.id === "string" ? data.id : id;
           bannerEl.hidden = true;
           render(lastLinks);
+          // The new video needs a moment to start before the button is right.
+          setTimeout(checkNow, 1500);
         } catch (_err) {
           shownId = previous;
           render(lastLinks);
@@ -1855,6 +1908,7 @@
       nextButton.addEventListener("click", function () {
         stepChannel(1);
       });
+      playButton.addEventListener("click", togglePlayback);
       volumeInput.addEventListener("input", function () {
         showVolumeLevel();
         pendingVolume = volumeInput.valueAsNumber;

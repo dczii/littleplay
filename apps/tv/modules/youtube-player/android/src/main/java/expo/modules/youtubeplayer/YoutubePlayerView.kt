@@ -3,6 +3,7 @@ package expo.modules.youtubeplayer
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
@@ -33,6 +34,10 @@ import java.util.concurrent.atomic.AtomicInteger
 class YoutubePlayerView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   private val origin = "https://${context.packageName}"
   private val assetUrl = "$origin/assets/youtube_player.html"
+  /** Same test as React Native's Platform.isTV. Touch devices wait for play. */
+  private val isTelevision =
+    (context.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+      Configuration.UI_MODE_TYPE_TELEVISION
   private var fullscreenView: View? = null
   private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
 
@@ -156,8 +161,8 @@ class YoutubePlayerView(context: Context, appContext: AppContext) : ExpoView(con
     mainHandler.post {
       try {
         closeFullscreen()
+        evalJs("hostPause()")
         webView?.onPause()
-        evalJs("pause()")
       } catch (_: Exception) {
       }
     }
@@ -167,6 +172,7 @@ class YoutubePlayerView(context: Context, appContext: AppContext) : ExpoView(con
     mainHandler.post {
       try {
         webView?.onResume()
+        evalJs("hostResume()")
       } catch (_: Exception) {
       }
     }
@@ -184,7 +190,8 @@ class YoutubePlayerView(context: Context, appContext: AppContext) : ExpoView(con
     val wv = WebView(context)
     wv.settings.javaScriptEnabled = true
     wv.settings.domStorageEnabled = true
-    wv.settings.mediaPlaybackRequiresUserGesture = true
+    // TV autoplay and the phone remote both start playback without a tap here.
+    wv.settings.mediaPlaybackRequiresUserGesture = false
     wv.isFocusable = true
     wv.isFocusableInTouchMode = true
     wv.clipToOutline = true
@@ -230,7 +237,7 @@ class YoutubePlayerView(context: Context, appContext: AppContext) : ExpoView(con
         if (url != assetUrl) return
         val g = generation.get()
         pageReady = true
-        view.evaluateJavascript("attachSession($g)", null)
+        view.evaluateJavascript("attachSession($g, $isTelevision)", null)
         pendingVideoId?.let { id ->
           view.evaluateJavascript(loadVideoCall(id, pendingStartSeconds), null)
         }

@@ -14,7 +14,8 @@ Features:
 
 - Parent-selected starting videos and playlists
 - Custom watch and break durations
-- Standard YouTube player controls and explicit playback
+- Standard YouTube player controls
+- Videos start automatically on TV; phones and tablets wait for play
 - Remote navigation on TV and touch controls on phones and tablets
 - Optional parent settings backup with Google sign-in, where available
 - Optional usage sharing for app actions and timer use, off by default
@@ -26,6 +27,12 @@ or control all content or advertising. Adult supervision is recommended.
 
 YouTube playback requires internet access and current content availability.
 YouTube is a trademark of Google LLC. LittlePlay is not affiliated with YouTube.
+
+## Release notes — 1.2.31 (39)
+
+Videos now start by themselves on TV when you continue watching, change the
+channel, or a video ends. The phone page for your TV has a new Play/Pause
+button.
 
 ## Release notes — 1.2.30 (38)
 

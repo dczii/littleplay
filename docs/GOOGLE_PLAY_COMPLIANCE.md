@@ -4,8 +4,10 @@ This document applies to versions 1.2.26 (version code 34), 1.2.27
 (version code 35, which adds optional break music), 1.2.28 (version code
 36, which restores the TV set frame outside the player and, on TV only, cues
 the next video when one ends instead of keeping the end screen), 1.2.29
-(version code 37, which adds the shared Popular and New video lists) and 1.2.30
-(version code 38, which adds automatic inactivity reminders), not the
+(version code 37, which adds the shared Popular and New video lists), 1.2.30
+(version code 38, which adds automatic inactivity reminders) and 1.2.31
+(version code 39, which starts videos automatically on TV and adds play and
+pause to the phone page), not the
 signed build 32 already distributed to internal testers.
 
 ## Implemented locally
@@ -17,7 +19,8 @@ signed build 32 already distributed to internal testers.
   device-wide control. The LittlePlay privacy policy and terms are bundled
   and open inside the app, including on TVs without a browser.
 - Standard YouTube player controls, no touch shield or video overlays,
-  explicit playback (cue rather than autoplay), and timer/selection controls
+  explicit playback on phones and tablets (cue rather than autoplay; TVs start
+  each video automatically within the watch window), and timer/selection controls
   outside the viewport. Native fullscreen exits upon back, background or timer expiry;
   the local WebView document uses the HTTPS application-ID origin for YouTube
   client identity. The timer still ends the current in-app watch window.

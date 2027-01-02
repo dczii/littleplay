@@ -87,11 +87,15 @@ export type PhoneSnapshot = {
   restMin: number;
   remainingMs: number;
   currentId: string | null;
+  /** Whether the video is running. Null when no video is on the TV screen. */
+  playing: boolean | null;
 };
 
 export type PhoneActions = {
   snapshot: () => PhoneSnapshot;
   tune: (entryId: string) => Promise<void>;
+  /** False when there is no video on screen to play or pause. */
+  setPlaying: (playing: boolean) => Promise<boolean>;
   saveCursor: (entryId: string) => void;
   changePolicy: (watchMin: number, restMin: number) => string | null;
 };
@@ -282,6 +286,7 @@ export async function handlePhoneRequest(
   if (
     request.route === "remote" ||
     request.route === "now" ||
+    request.route === "playback" ||
     request.route === "timer"
   ) {
     if (!actions) return json(503, { error: "Not ready" });
@@ -303,12 +308,13 @@ async function handleRemote(
     const currentId = (catalogOnly && !entries.some((entry) => entry.id === snapshot.currentId))
       ? null : snapshot.currentId;
     const mode = catalogOnly ? { catalogOnly: true } : {};
-    if (request.route === "now") return json(200, { id: currentId, ...mode });
+    if (request.route === "now") return json(200, { id: currentId, playing: snapshot.playing, ...mode });
     return json(200, {
       ...mode,
       ...(deps.phoneBackupEnabled ? { phoneBackupEnabled: true } : {}),
       links: entries.map(toView),
       currentId,
+      playing: snapshot.playing,
       phase: snapshot.phase,
       watchMin: snapshot.watchMin,
       restMin: snapshot.restMin,
@@ -318,6 +324,15 @@ async function handleRemote(
 
   if (request.route === "now" && request.method === "PUT") {
     return setCurrentChannel(repo, request.body, deps, actions);
+  }
+
+  if (request.route === "playback" && request.method === "PUT") {
+    const playing = readPlaying(request.body);
+    if (playing === null) return json(400, { error: "Choose play or pause." });
+    if (!(await actions.setPlaying(playing))) {
+      return json(409, { error: "No video is open on the TV." });
+    }
+    return json(200, { playing });
   }
 
   if (request.route === "timer" && request.method === "PUT") {
@@ -359,6 +374,15 @@ function readId(rawBody: string): string {
     return typeof parsed?.id === "string" ? parsed.id.trim() : "";
   } catch {
     return "";
+  }
+}
+
+function readPlaying(rawBody: string): boolean | null {
+  try {
+    const parsed = JSON.parse(rawBody) as { playing?: unknown } | null;
+    return typeof parsed?.playing === "boolean" ? parsed.playing : null;
+  } catch {
+    return null;
   }
 }
 

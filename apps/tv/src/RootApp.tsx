@@ -61,7 +61,7 @@ function AcceptedApp({ session }: { session: SessionApi }) {
   });
 
   const { bindPhonePlayback, closeContent, closeSettings, contentRoute, showSettings, dismissTour } = session;
-  const { currentChannelId, tuneChannel } = playback;
+  const { currentChannelId, isPlaying, setPlaying, tuneChannel } = playback;
   const { back, canBack } = parent;
   const phase = session.snapshot?.phase;
   const music = useBreakMusic(session.kv, phase);
@@ -79,8 +79,8 @@ function AcceptedApp({ session }: { session: SessionApi }) {
     !parent.panel && !contentRoute && !showSettings;
 
   useEffect(() => {
-    bindPhonePlayback({ currentId: currentChannelId, tune: tuneChannel });
-  }, [bindPhonePlayback, currentChannelId, tuneChannel]);
+    bindPhonePlayback({ currentId: currentChannelId, tune: tuneChannel, isPlaying, setPlaying });
+  }, [bindPhonePlayback, currentChannelId, isPlaying, setPlaying, tuneChannel]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {

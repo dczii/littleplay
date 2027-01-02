@@ -83,6 +83,10 @@ export function usePlaybackController(opts: {
   tuneChannel: (entryId: string) => Promise<void>;
   /** Live dial id, including a tune that has not re-rendered yet. */
   currentChannelId: () => string | null;
+  /** Whether the video is running. Null when no player is on screen. */
+  isPlaying: () => boolean | null;
+  /** Play or pause. False when no player is on screen. */
+  setPlaying: (playing: boolean) => Promise<boolean>;
   /** Remember the live playback position so a later remount seeks back. */
   holdPosition: (seconds: number) => void;
 } {
@@ -107,6 +111,9 @@ export function usePlaybackController(opts: {
   const spotsRef = useRef(new Map<string, ChannelResume>());
   /** The video the player was last told to load, for sampling its spot. */
   const liveRef = useRef<LiveSpot | null>(null);
+  const playingRef = useRef(false);
+  /** Videos that errored since one last played, so skipping cannot loop. */
+  const failedRef = useRef(new Set<string>());
   const tuneChain = useRef(Promise.resolve());
   const channels = useMemo(() => channelsFromEntries(entries), [entries]);
   const [cursorEntryId, setCursorEntryId] = useState<string | null>(null);
@@ -206,7 +213,7 @@ export function usePlaybackController(opts: {
             result.expanded,
             entryId,
             cursor,
-            result.definitiveSkipIds,
+            new Set([...result.definitiveSkipIds, ...failedRef.current]),
             true,
           )
         : null;
@@ -219,9 +226,15 @@ export function usePlaybackController(opts: {
 
   useEffect(() => {
     player.setEventHandler((event: PlayerSessionEvent) => {
+      if (event.kind === "stateChange") {
+        playingRef.current =
+          event.state === "playing" || event.state === "buffering";
+        if (event.state === "playing") failedRef.current.clear();
+        return;
+      }
       if (event.kind === "ended") {
         // Touch keeps YouTube’s end screen and has a Next video button. TV has
-        // no such button, so cue the next video; it still waits for play.
+        // no such button, so the next video loads and plays by itself.
         if (Platform.isTV) void skipToNext();
         return;
       }
@@ -229,6 +242,8 @@ export function usePlaybackController(opts: {
         event.kind === "error" &&
         SKIP_IFRAME_ERROR_CODES.has(event.code)
       ) {
+        playingRef.current = false;
+        if (videoIdRef.current) failedRef.current.add(videoIdRef.current);
         void skipToNext();
       }
     });
@@ -326,10 +341,35 @@ export function usePlaybackController(opts: {
 
   const currentChannelId = useCallback(() => channelRef.current, []);
 
+  const isPlaying = useCallback(
+    () =>
+      phaseRef.current === "Playing" &&
+      videoIdRef.current &&
+      player.nativeRef.current
+        ? playingRef.current
+        : null,
+    [player.nativeRef],
+  );
+
+  const { play, pause } = player;
+  const setPlaying = useCallback(
+    async (playing: boolean) => {
+      if (isPlaying() === null) return false;
+      await (playing ? play() : pause());
+      return true;
+    },
+    [isPlaying, pause, play],
+  );
+
   const tuneChannel = useCallback(
     (entryId: string) => {
       const job = tuneChain.current.catch(() => undefined).then(async () => {
-        if (!kv || phaseRef.current !== "Playing" || entryId === channelRef.current) return;
+        if (!kv || phaseRef.current !== "Playing") return;
+        if (entryId === channelRef.current) {
+          // Choosing the channel that is already on starts it again if paused.
+          if (Platform.isTV) await setPlaying(true);
+          return;
+        }
         const leavingId = channelRef.current;
         const leavingVideo = videoIdRef.current;
         const seconds =
@@ -340,6 +380,7 @@ export function usePlaybackController(opts: {
         }
         const op = ++opRef.current;
         channelRef.current = entryId;
+        failedRef.current.clear();
         setChannelEntryId(entryId);
         const cfg = youtubeConfig();
         const result = await expandAndPickNext(
@@ -373,7 +414,7 @@ export function usePlaybackController(opts: {
       );
       return job;
     },
-    [commitPlay, entries, kv, player, showChannelSlate],
+    [commitPlay, entries, kv, player, setPlaying, showChannelSlate],
   );
 
   const continueWatching = useCallback(async () => {
@@ -425,6 +466,7 @@ export function usePlaybackController(opts: {
       }
       // Prevent the boot-restore effect from double-attaching.
       restoredRef.current = true;
+      failedRef.current.clear();
       await commitPlay(target.item, op, target.seconds);
     } finally {
       setContinueBusy(false);
@@ -450,6 +492,8 @@ export function usePlaybackController(opts: {
     flashInfo,
     tuneChannel,
     currentChannelId,
+    isPlaying,
+    setPlaying,
     holdPosition,
   };
 }

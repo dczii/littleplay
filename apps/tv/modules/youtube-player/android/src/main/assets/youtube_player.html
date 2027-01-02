@@ -23,13 +23,21 @@
   <body>
     <div id="player"></div>
     <script>
-      // YT-D21 bridge: native calls attachSession/loadVideo/pause/stop/destroyPlayer.
+      // YT-D21 bridge: native calls attachSession/loadVideo/play/pause/hostPause/hostResume/stop/destroyPlayer.
       // Page → native: NativeBridge.onPlayerEvent(JSON) with echoed generation.
       var generation = 0;
       var player = null;
       var pendingVideoId = null;
       var pendingStart = 0;
       var apiReady = false;
+      var playerReady = false;
+      // Televisions start every video by themselves; touch devices wait for play.
+      var autoplay = false;
+      var wantPlay = false;
+      var hostPaused = false;
+      var loadedId = null;
+      var loadedStart = 0;
+      var loadedAt = 0;
 
       function emit(type, extra) {
         var payload = { type: type, generation: generation };
@@ -49,8 +57,9 @@
         }
       }
 
-      function attachSession(g) {
+      function attachSession(g, autoplayVideos) {
         generation = Number(g) || 0;
+        autoplay = autoplayVideos === true;
       }
 
       function mapState(code) {
@@ -73,12 +82,42 @@
         }
       }
 
+      // Start playing what is already in the player, unless the app is hidden.
+      function startPlayback() {
+        if (!playerReady || hostPaused) return;
+        try {
+          player.playVideo();
+        } catch (e) {}
+      }
+
       function createOrLoad(id, startSeconds) {
         var start = Number(startSeconds) || 0;
         if (start < 0) start = 0;
+        // The app can ask twice for one load; a second one would restart it.
+        if (
+          player &&
+          id === loadedId &&
+          start === loadedStart &&
+          Date.now() - loadedAt < 3000
+        ) {
+          return;
+        }
+        // Until the player is ready it has no load methods; onReady picks this
+        // up. A hidden app loads when it returns, so nothing plays unseen.
+        if (hostPaused || (player && !playerReady)) {
+          pendingVideoId = id;
+          pendingStart = start;
+          return;
+        }
+        loadedId = id;
+        loadedStart = start;
+        loadedAt = Date.now();
+        wantPlay = autoplay;
         if (player) {
           try {
-            player.cueVideoById({ videoId: id, startSeconds: start });
+            var video = { videoId: id, startSeconds: start };
+            if (autoplay) player.loadVideoById(video);
+            else player.cueVideoById(video);
           } catch (e) {
             emit("error", { code: 5 });
           }
@@ -103,20 +142,37 @@
           },
           events: {
             onReady: function () {
+              playerReady = true;
               emit("ready", {});
+              if (pendingVideoId && !hostPaused) loadPending();
+              else if (wantPlay) startPlayback();
             },
             onStateChange: function (e) {
               var state = mapState(e.data);
+              // Remember a pause made with YouTube's own controls, but not the
+              // one caused by leaving the app.
+              if (state === "playing") wantPlay = true;
+              if (state === "paused" && !hostPaused) wantPlay = false;
+              if (state === "ended") loadedId = null;
               emit("stateChange", { state: state, code: e.data });
               if (state === "ended") {
                 emit("ended", {});
               }
             },
             onError: function (e) {
+              loadedId = null;
               emit("error", { code: e.data });
             },
           },
         });
+      }
+
+      function loadPending() {
+        var id = pendingVideoId;
+        var start = pendingStart;
+        pendingVideoId = null;
+        pendingStart = 0;
+        if (id) createOrLoad(id, start);
       }
 
       function loadVideo(id, startSeconds) {
@@ -144,15 +200,29 @@
       }
 
       function pause() {
+        wantPlay = false;
         try {
           if (player && player.pauseVideo) player.pauseVideo();
         } catch (e) {}
       }
 
       function play() {
+        wantPlay = true;
+        startPlayback();
+      }
+
+      function hostPause() {
+        hostPaused = true;
         try {
-          if (player && player.playVideo) player.playVideo();
+          if (player && player.pauseVideo) player.pauseVideo();
         } catch (e) {}
+      }
+
+      function hostResume() {
+        if (!hostPaused) return;
+        hostPaused = false;
+        if (pendingVideoId && apiReady && (!player || playerReady)) loadPending();
+        else if (autoplay && wantPlay) startPlayback();
       }
 
       function stop() {
@@ -166,19 +236,16 @@
           if (player && player.destroy) player.destroy();
         } catch (e) {}
         player = null;
+        playerReady = false;
+        wantPlay = false;
+        loadedId = null;
         pendingVideoId = null;
         pendingStart = 0;
       }
 
       function onYouTubeIframeAPIReady() {
         apiReady = true;
-        if (pendingVideoId) {
-          var id = pendingVideoId;
-          var start = pendingStart;
-          pendingVideoId = null;
-          pendingStart = 0;
-          createOrLoad(id, start);
-        }
+        loadPending();
       }
       window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
     </script>
